@@ -1,0 +1,8 @@
+node_modules/
+dist-mcp-ui/
+koma.config.json
+.env
+.env.local
+.DS_Store
+*.log
+tsconfig.tsbuildinfo

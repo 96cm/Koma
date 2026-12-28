@@ -1,0 +1,15 @@
+{
+  "pluginId": "koma",
+  "title": "Koma",
+  "vaultPath": "~/Obsidian/Work",
+  "sourcePath": "~/Documents/source",
+  "projectsDir": "Projects",
+  "dailyDir": "Daily",
+  "ideasDir": "Ideas",
+  "templateDir": "Templates",
+  "guideFile": "",
+  "timelineHeading": "",
+  "activityTags": ["実績", "meeting"],
+  "scheduleTag": "schedule",
+  "ideaTag": "idea"
+}
