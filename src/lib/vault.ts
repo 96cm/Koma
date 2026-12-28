@@ -46,7 +46,38 @@ export const ARCHITECTURE_POLICY_PATH = STUDIO_CONFIG.guideFile
   : '';
 export const GUIDE_ROOT = ARCHITECTURE_POLICY_PATH ? dirname(ARCHITECTURE_POLICY_PATH) : '';
 export const SOURCE_PATH = STUDIO_CONFIG.sourcePath;
+const REPO_PATHS = STUDIO_CONFIG.repoPaths;
 const WORKTREE_NOTES_PATH = STUDIO_CONFIG.worktreeNotesPath;
+
+function isGitRepoDir(dir: string): boolean {
+  return Boolean(dir && statSync(join(dir, '.git'), { throwIfNoEntry: false })?.isDirectory());
+}
+
+function resolveRepoDir(repoName: string): string | null {
+  const override = REPO_PATHS[repoName];
+  if (override && isGitRepoDir(override)) return override;
+  if (!SOURCE_PATH || !existsSync(SOURCE_PATH)) return null;
+  const topDir = join(SOURCE_PATH, repoName);
+  if (isGitRepoDir(topDir)) return topDir;
+  const mainDir = join(topDir, 'main');
+  if (isGitRepoDir(mainDir)) return mainDir;
+  return null;
+}
+
+function listRepoNames(): string[] {
+  const names = new Set<string>(Object.keys(REPO_PATHS));
+  if (SOURCE_PATH && existsSync(SOURCE_PATH)) {
+    try {
+      for (const e of readdirSync(SOURCE_PATH, { withFileTypes: true })) {
+        if (!e.isDirectory() || e.name.startsWith('.')) continue;
+        names.add(e.name);
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return Array.from(names);
+}
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1046,17 +1077,12 @@ export function createWorktree(params: {
   if (!/^[a-zA-Z0-9._-]+$/.test(name)) {
     throw new Error(`Invalid worktree folder name: ${name}`);
   }
-  if (!SOURCE_PATH) {
+  if (!SOURCE_PATH && !REPO_PATHS[repo]) {
     throw new Error('sourcePath is not configured in koma.config.json');
   }
-  const topDir = join(SOURCE_PATH, repo);
-  const repoDir = statSync(join(topDir, 'main', '.git'), { throwIfNoEntry: false })?.isDirectory()
-    ? join(topDir, 'main')
-    : statSync(join(topDir, '.git'), { throwIfNoEntry: false })?.isDirectory()
-      ? topDir
-      : null;
+  const repoDir = resolveRepoDir(repo);
   if (!repoDir) {
-    throw new Error(`Git repository not found under ${PUBLIC_STUDIO_CONFIG.sourcePathLabel}/${repo}`);
+    throw new Error(`Git repository not found for ${repo} (checked repoPaths and ${PUBLIC_STUDIO_CONFIG.sourcePathLabel}/${repo})`);
   }
   const targetPath = resolve(dirname(repoDir), name);
   const branch = (params.branch?.trim() || `feat/${name}`).replace(/^refs\/heads\//, '');
@@ -1185,20 +1211,14 @@ export async function getRecentActivity(sinceMinutes = 70): Promise<RecentActivi
   }
   modifiedNotes.sort((a, b) => b.mtime.localeCompare(a.mtime));
 
-  // 3. Recent Git commits across SOURCE_PATH (supports both <project>/.git and <project>/main/.git)
+  // 3. Recent Git commits across SOURCE_PATH and repoPaths overrides
   const recentCommits: RecentActivityReport['recentCommits'] = [];
-  if (SOURCE_PATH && existsSync(SOURCE_PATH)) {
+  const repoNames = listRepoNames();
+  if (repoNames.length > 0) {
     const sinceIso = new Date(cutoffMs).toISOString();
     try {
-      for (const e of readdirSync(SOURCE_PATH, { withFileTypes: true })) {
-        if (!e.isDirectory() || e.name.startsWith('.')) continue;
-        const directDir = join(SOURCE_PATH, e.name);
-        const mainDir = join(directDir, 'main');
-        const repoDir = statSync(join(directDir, '.git'), { throwIfNoEntry: false })?.isDirectory()
-          ? directDir
-          : statSync(join(mainDir, '.git'), { throwIfNoEntry: false })?.isDirectory()
-            ? mainDir
-            : '';
+      for (const repoName of repoNames) {
+        const repoDir = resolveRepoDir(repoName);
         if (!repoDir) continue;
         try {
           const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoDir, encoding: 'utf8' }).trim();
@@ -1209,7 +1229,7 @@ export async function getRecentActivity(sinceMinutes = 70): Promise<RecentActivi
           if (!out) continue;
           for (const line of out.split('\n')) {
             const [date, subject] = line.split('\t');
-            if (subject) recentCommits.push({ repo: e.name, branch, date: date || '', subject });
+            if (subject) recentCommits.push({ repo: repoName, branch, date: date || '', subject });
           }
         } catch {
           // skip repo
@@ -1237,27 +1257,16 @@ export async function getRecentActivity(sinceMinutes = 70): Promise<RecentActivi
 }
 
 export function getWorktrees(): WorktreeInfo[] {
-  if (!SOURCE_PATH || !existsSync(SOURCE_PATH)) return [];
+  const repoNames = listRepoNames();
+  if (repoNames.length === 0) return [];
   const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
   const notes = readWorktreeNotes();
   const seen = new Set<string>();
   const items: WorktreeInfo[] = [];
 
-  let entries;
-  try {
-    entries = readdirSync(SOURCE_PATH, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-
-  for (const e of entries) {
+  for (const repoName of repoNames) {
     try {
-      const topDir = join(SOURCE_PATH, e.name);
-      const repoDir = statSync(join(topDir, '.git'), { throwIfNoEntry: false })?.isDirectory()
-        ? topDir
-        : statSync(join(topDir, 'main', '.git'), { throwIfNoEntry: false })?.isDirectory()
-          ? join(topDir, 'main')
-          : null;
+      const repoDir = resolveRepoDir(repoName);
       if (!repoDir) continue;
       for (const block of git(repoDir, 'worktree', 'list', '--porcelain').split('\n\n')) {
         const field = (k: string) => block.match(new RegExp(`^${k} (.*)$`, 'm'))?.[1];
@@ -1284,7 +1293,7 @@ export function getWorktrees(): WorktreeInfo[] {
         }
         const saved = notes[resolve(wtPath)];
         items.push({
-          repo: e.name,
+          repo: repoName,
           path: wtPath,
           branch,
           prunable,

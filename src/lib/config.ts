@@ -8,6 +8,7 @@ export interface StudioConfig {
   title: string;
   vaultPath: string;
   sourcePath: string;
+  repoPaths: Record<string, string>;
   projectsDir: string;
   dailyDir: string;
   dailyFormat: string;
@@ -158,6 +159,19 @@ function strArray(val: unknown, fallback: string[]): string[] {
   return fallback;
 }
 
+function parseRepoPaths(val: unknown): Record<string, string> {
+  if (!val || typeof val !== 'object' || Array.isArray(val)) return {};
+  const result: Record<string, string> = {};
+  for (const [name, rawPath] of Object.entries(val as Record<string, unknown>)) {
+    const key = name.trim();
+    if (!key || typeof rawPath !== 'string') continue;
+    const expanded = expandHome(rawPath);
+    if (!expanded) continue;
+    result[key] = resolve(expanded);
+  }
+  return result;
+}
+
 export function loadStudioConfig(): StudioConfig {
   const found = findConfigFile();
   if (!found && !process.env.VAULT_PATH) {
@@ -187,6 +201,7 @@ export function loadStudioConfig(): StudioConfig {
   if (sourcePath && !existsSync(sourcePath)) {
     throw new Error(`Configured sourcePath does not exist: ${sourcePath} (from ${source})`);
   }
+  const repoPaths = parseRepoPaths(file.repoPaths);
 
   const projectsDir = normalizeRelDir(reqStr(process.env.PROJECTS_DIR ?? file.projectsDir, 'projectsDir', source));
   const dailyDir = normalizeRelDir(reqStr(process.env.DAILY_DIR ?? file.dailyDir, 'dailyDir', source));
@@ -226,6 +241,7 @@ export function loadStudioConfig(): StudioConfig {
     title,
     vaultPath,
     sourcePath,
+    repoPaths,
     projectsDir,
     dailyDir,
     dailyFormat,
