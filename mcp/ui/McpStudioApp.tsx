@@ -14,7 +14,6 @@ import {
   Home,
   Hourglass,
   Layers,
-  Lightbulb,
   Menu,
   MessageCircle,
   Moon,
@@ -63,14 +62,13 @@ interface PublicStudioConfig {
   vaultName: string;
   projectsDir: string;
   dailyDir: string;
-  ideasDir: string;
+  dailyFormat?: string;
   guideFile: string;
   hasSourcePath: boolean;
   sourcePathLabel: string;
   timelineHeading: string;
   activityTags: string[];
   scheduleTag: string;
-  ideaTag: string;
 }
 
 const DEFAULT_STUDIO_CONFIG: PublicStudioConfig = {
@@ -79,14 +77,12 @@ const DEFAULT_STUDIO_CONFIG: PublicStudioConfig = {
   vaultName: 'Vault',
   projectsDir: 'Projects',
   dailyDir: 'Daily',
-  ideasDir: 'Ideas',
   guideFile: '',
   hasSourcePath: false,
   sourcePathLabel: '',
   timelineHeading: '# Timeline',
   activityTags: ['実績', 'meeting'],
   scheduleTag: 'schedule',
-  ideaTag: 'idea',
 };
 
 interface DateSchedulePayload {
@@ -464,7 +460,6 @@ export default function McpStudioApp() {
   const [activeSpace, setActiveSpace] = useState('today');
   const [todayTab, setTodayTab] = useState<'today' | 'upcoming' | 'backlog'>('today');
   const [appTaskFilter, setAppTaskFilter] = useState<'open' | 'in_progress' | 'waiting' | 'done' | 'all'>('open');
-  const [promoteDest, setPromoteDest] = useState<Record<string, string>>({});
   const [focusTaskId, setFocusTaskId] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [canMessage, setCanMessage] = useState(false);
@@ -722,8 +717,7 @@ export default function McpStudioApp() {
     };
   }, [applyPayload, callTool, refreshState]);
 
-  const apps = useMemo(() => (vault ? vault.projects.filter((p) => !p.isIdeas) : []), [vault]);
-  const ideasProj = useMemo(() => vault?.projects.find((p) => p.isIdeas), [vault]);
+  const apps = useMemo(() => (vault ? vault.projects : []), [vault]);
 
   const focusTask = useMemo(() => {
     if (!vault) return null;
@@ -898,7 +892,6 @@ export default function McpStudioApp() {
 
   const totalToday = vault.stats.focusCount + vault.stats.doneTodayCount;
   const pct = totalToday ? (vault.stats.doneTodayCount / totalToday) * 100 : 0;
-  const ideasCount = (ideasProj?.ideaNotes.length || 0) + vault.daily.dailyIdeas.length;
 
   const todayLists = {
     upcoming: vault.upcomingTasks,
@@ -1010,13 +1003,11 @@ export default function McpStudioApp() {
   const currentSpaceTitle =
     activeSpace === 'today'
       ? 'Home'
-      : activeSpace === 'ideas'
-        ? 'Ideas'
-        : activeSpace === 'projects'
-          ? 'Projects'
-          : activeSpace === 'worktrees'
-            ? 'Worktrees'
-            : stripLeadingEmoji(activeSpace);
+      : activeSpace === 'projects'
+        ? 'Projects'
+        : activeSpace === 'worktrees'
+          ? 'Worktrees'
+          : stripLeadingEmoji(activeSpace);
 
   const viewingScheduleDate = scheduleDate || vault.today;
   const isViewingTodaySchedule = viewingScheduleDate === vault.today;
@@ -1125,7 +1116,6 @@ export default function McpStudioApp() {
             <div className="text-[11px] font-semibold uppercase tracking-wider opacity-50 px-2 pt-2">Dashboard</div>
             {[
               { id: 'today', label: 'Home', icon: Home, count: vault.stats.focusCount },
-              { id: 'ideas', label: 'Ideas', icon: Lightbulb, count: ideasCount },
               { id: 'projects', label: 'Projects', icon: Folder, count: apps.length },
             ].map((s) => {
               const Icon = s.icon;
@@ -1231,7 +1221,7 @@ export default function McpStudioApp() {
                     </div>
                     <div
                       className={`stats bg-base-200/50 border border-base-300/70 w-full grid ${
-                        vault.stats.overdueCount > 0 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+                        vault.stats.overdueCount > 0 ? 'grid-cols-3' : 'grid-cols-2'
                       }`}
                     >
                       <button
@@ -1246,14 +1236,6 @@ export default function McpStudioApp() {
                         <div className="stat-title text-[11px] sm:text-xs truncate">Scheduled</div>
                         <div className="stat-value text-lg sm:text-xl font-mono">{vault.stats.scheduleCount}</div>
                       </div>
-                      <button
-                        type="button"
-                        className="stat px-2.5 sm:px-3 py-2.5 text-left hover:bg-base-200/90 transition-colors"
-                        onClick={() => selectSpace('ideas')}
-                      >
-                        <div className="stat-title text-[11px] sm:text-xs truncate">Inbox Ideas</div>
-                        <div className="stat-value text-lg sm:text-xl font-mono">{vault.stats.dailyIdeasCount}</div>
-                      </button>
                       {vault.stats.overdueCount > 0 && (
                         <button
                           type="button"
@@ -1682,30 +1664,46 @@ export default function McpStudioApp() {
                       <h1 className="text-2xl font-extrabold tracking-tight mt-0.5">Projects</h1>
                       <p className="text-xs opacity-65 mt-0.5">App base notes, backlogs, ideas, and specs.</p>
                     </div>
-                    {(studioConfig.guideFile || studioConfig.hasSourcePath) && (
-                      <div className="flex items-center gap-2">
-                        {studioConfig.guideFile && (
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline rounded-xl gap-1.5"
-                            onClick={() => void openNoteReader(studioConfig.guideFile)}
-                          >
-                            <FileText className="w-3.5 h-3.5" />
-                            <span>Policy</span>
-                          </button>
-                        )}
-                        {studioConfig.hasSourcePath && (
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline rounded-xl gap-1.5"
-                            onClick={() => selectSpace('worktrees')}
-                          >
-                            <GitBranch className="w-3.5 h-3.5" />
-                            <span>Worktrees</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {canMessage && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary rounded-xl gap-1.5"
+                          onClick={() => {
+                            const guideRef = studioConfig.guideFile
+                              ? `${studioConfig.vaultName}/${studioConfig.guideFile} と`
+                              : '';
+                            void sendToConversation(
+                              `新しいプロジェクト・アイデアを壁打ちして、${studioConfig.projectsDir} 配下に仮プロジェクト（status: idea）として設計メモを作りたい。${guideRef}既存プロジェクトの構成も踏まえて相談しよう！`,
+                              { newThread: true }
+                            );
+                          }}
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>New Project</span>
+                        </button>
+                      )}
+                      {studioConfig.guideFile && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline rounded-xl gap-1.5"
+                          onClick={() => void openNoteReader(studioConfig.guideFile)}
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>Policy</span>
+                        </button>
+                      )}
+                      {studioConfig.hasSourcePath && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline rounded-xl gap-1.5"
+                          onClick={() => selectSpace('worktrees')}
+                        >
+                          <GitBranch className="w-3.5 h-3.5" />
+                          <span>Worktrees</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </section>
 
@@ -1750,169 +1748,6 @@ export default function McpStudioApp() {
                     );
                   })}
                 </div>
-              </>
-            )}
-
-            {activeSpace === 'ideas' && (
-              <>
-                <section className="card bg-base-100 border border-base-300/80 rounded-2xl">
-                  <div className="card-body p-5 gap-2.5">
-                    <div className="text-xs font-mono uppercase opacity-60">Space · Ideas</div>
-                    <h1 className="text-2xl font-extrabold tracking-tight">Ideas</h1>
-                    <p className="text-sm opacity-70">Triage #{studioConfig.ideaTag} notes from Daily into projects or new concepts.</p>
-                    <div className="flex flex-wrap items-center gap-3 mt-1 text-xs">
-                      <span className="opacity-70 font-mono">
-                        Inbox <strong className="text-base-content">{vault.daily.dailyIdeas.length}</strong> · Concepts{' '}
-                        <strong className="text-base-content">{ideasProj?.ideaNotes.length || 0}</strong>
-                      </span>
-                      {canMessage && (
-                        <button
-                          type="button"
-                          className="btn btn-xs btn-primary rounded-lg gap-1"
-                          onClick={() => {
-                            const guideRef = studioConfig.guideFile
-                              ? `${studioConfig.vaultName}/${studioConfig.guideFile} と`
-                              : '';
-                            void sendToConversation(
-                              `新しいアイデアを壁打ちしたい。${guideRef}既存プロジェクトの構成も踏まえて設計しよう！`,
-                              { newThread: true }
-                            );
-                          }}
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>New Idea Thread</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </section>
-
-                <section className="card bg-base-100 border border-base-300/80 rounded-2xl">
-                  <div className="card-body p-4 sm:p-5 gap-3">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <h2 className="text-base font-bold tracking-tight">Daily Inbox (#{studioConfig.ideaTag})</h2>
-                      {canMessage && (
-                        <button
-                          type="button"
-                          className="btn btn-xs btn-outline rounded-lg gap-1"
-                          onClick={() =>
-                            void sendToConversation(
-                              `Daily の #${studioConfig.ideaTag} と ${studioConfig.ideasDir} のアイデアを整理して優先度を一緒に考えよう！`
-                            )
-                          }
-                        >
-                          <MessageCircle className="w-3 h-3" />
-                          <span>Review</span>
-                        </button>
-                      )}
-                    </div>
-                    <div className="space-y-2">
-                      {vault.daily.dailyIdeas.length > 0 ? (
-                        vault.daily.dailyIdeas.map((item) => {
-                          const dest = promoteDest[item.id] || 'new-idea';
-                          return (
-                            <div
-                              key={item.id}
-                              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-base-200/60 border border-base-300/70"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="text-sm font-medium break-words [overflow-wrap:anywhere]">{item.text}</div>
-                                <button
-                                  type="button"
-                                  className="text-[11px] font-mono opacity-60 hover:opacity-100 hover:underline mt-0.5"
-                                  onClick={() => void openNoteReader(item.path)}
-                                >
-                                  {item.date}
-                                </button>
-                              </div>
-                              <div className="flex items-center gap-1.5 min-w-0 sm:shrink-0">
-                                <select
-                                  className="select select-bordered select-xs rounded-lg min-w-0 flex-1 sm:flex-none max-w-full"
-                                  value={dest}
-                                  onChange={(e) => setPromoteDest({ ...promoteDest, [item.id]: e.target.value })}
-                                >
-                                  <option value="new-idea">New App Concept</option>
-                                  {apps.map((a) => (
-                                    <option key={`idea-${a.name}`} value={`app-idea:${a.name}`}>
-                                      {stripLeadingEmoji(a.name)} — Idea
-                                    </option>
-                                  ))}
-                                  {apps.map((a) => (
-                                    <option key={`task-${a.name}`} value={`app-task:${a.name}`}>
-                                      {stripLeadingEmoji(a.name)} — Task
-                                    </option>
-                                  ))}
-                                </select>
-                                <button
-                                  type="button"
-                                  className="btn btn-xs btn-primary rounded-lg"
-                                  onClick={async () => {
-                                    const args: Record<string, unknown> = {
-                                      sourcePath: item.path,
-                                      line: item.line,
-                                      rawLine: item.rawLine,
-                                      text: item.text,
-                                    };
-                                    if (dest === 'new-idea') {
-                                      args.destinationType = 'new-idea';
-                                    } else {
-                                      const [kind, proj] = dest.split(':');
-                                      args.destinationType = kind;
-                                      args.project = proj;
-                                    }
-                                    const data = await callTool('studio_promote_idea', args);
-                                    applyPayload(data);
-                                    showToast('Moved idea');
-                                  }}
-                                >
-                                  Move
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })
-                      ) : (
-                        <div className="rounded-xl border border-dashed border-base-300 p-6 text-center text-xs opacity-60">
-                          Inbox is empty.
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </section>
-
-                <section className="card bg-base-100 border border-base-300/80 rounded-2xl">
-                  <div className="card-body p-4 sm:p-5 gap-3">
-                    <h2 className="text-base font-bold tracking-tight">App Concepts</h2>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                      {(ideasProj?.ideaNotes || []).length > 0 ? (
-                        (ideasProj?.ideaNotes || []).map((n) => (
-                          <button
-                            key={n.path}
-                            type="button"
-                            className="card bg-base-200/60 hover:bg-primary/15 border border-base-300/70 rounded-xl transition-colors text-left"
-                            onClick={() => void openNoteReader(n.path)}
-                          >
-                            <div className="card-body p-4 gap-2">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-semibold text-sm truncate">{n.name}</span>
-                                <span className="text-[11px] opacity-55 shrink-0">{n.status || 'seed'}</span>
-                              </div>
-                              <p className="text-xs opacity-65 line-clamp-2">{n.concept || 'No summary yet'}</p>
-                              <div className="flex items-center justify-between gap-2 mt-auto text-[11px] opacity-55 font-mono">
-                                <span>Tasks {n.openTaskCount}</span>
-                                <span>{dayjs(n.mtime).format('M/D')}</span>
-                              </div>
-                            </div>
-                          </button>
-                        ))
-                      ) : (
-                        <div className="col-span-full rounded-xl border border-dashed border-base-300 p-6 text-center text-xs opacity-60">
-                          No app concepts yet.
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </section>
               </>
             )}
 
@@ -2283,14 +2118,6 @@ export default function McpStudioApp() {
         >
           <Home className="w-5 h-5" />
           <span className="btm-nav-label text-[11px] font-semibold">Home</span>
-        </button>
-        <button
-          type="button"
-          className={activeSpace === 'ideas' ? 'active text-base-content border-primary bg-primary/10' : 'text-base-content/55 hover:text-base-content/85'}
-          onClick={() => selectSpace('ideas')}
-        >
-          <Lightbulb className="w-5 h-5" />
-          <span className="btm-nav-label text-[11px] font-semibold">Ideas</span>
         </button>
         <button
           type="button"

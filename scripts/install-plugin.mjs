@@ -87,7 +87,6 @@ function loadConfig(explicitPath) {
 
 	const projectsDir = reqField(raw, 'projectsDir', chosen);
 	const dailyDir = reqField(raw, 'dailyDir', chosen);
-	const ideasDir = reqField(raw, 'ideasDir', chosen);
 	const templateDir = typeof raw.templateDir === 'string' ? raw.templateDir.trim() : '';
 	const guideFile = typeof raw.guideFile === 'string' ? raw.guideFile.trim() : '';
 	if (guideFile && !existsSync(join(resolvedVault, ...guideFile.replace(/^\/+|\/+$/g, '').split('/')))) {
@@ -111,7 +110,6 @@ function loadConfig(explicitPath) {
 		sourcePath,
 		projectsDir,
 		dailyDir,
-		ideasDir,
 		templateDir,
 		guideFile,
 		timelineHeading,
@@ -120,7 +118,6 @@ function loadConfig(explicitPath) {
 				? raw.activityTags.map((t) => String(t).replace(/^#/, '').trim()).filter(Boolean)
 				: ['実績', 'meeting'],
 		scheduleTag: String(raw.scheduleTag || 'schedule').replace(/^#/, '').trim(),
-		ideaTag: String(raw.ideaTag || 'idea').replace(/^#/, '').trim(),
 	};
 }
 
@@ -139,9 +136,8 @@ function buildDefaultRules(cfg) {
 		'',
 		'## 2. 保存先ルーティング',
 		'',
-		`- **プロジェクト未定の思いつき**：\`${cfg.dailyDir}/YYYY-MM-DD.md\` 最下部の \`${cfg.timelineHeading}\` 末尾に \`- HH:mm 内容 #${cfg.ideaTag}\` で追記する（\`${cfg.timelineHeading}\` は必ずファイル最下部に維持する）。`,
-		`- **既存プロジェクトのタスク／アイデア**：\`${cfg.projectsDir}/<Project>/<Project>.md\` に記録する。`,
-		`- **新規構想・アイデアノート**：\`${cfg.ideasDir}/<タイトル>.md\` に作成する。`,
+		`- **プロジェクト／仮プロジェクト（構想）**：\`${cfg.projectsDir}/<Project>/<Project>.md\` に作成する（構想段階は Frontmatter \`status: idea\` で仮プロジェクトとして置き、実装開始時に \`status: active\` へ更新）。`,
+		`- **日々の予定・作業ログ**：\`${cfg.dailyDir}/\` 配下の当日 Daily Note 最下部 \`${cfg.timelineHeading}\` 末尾に追記する（\`${cfg.timelineHeading}\` は必ずファイル最下部に維持する）。`,
 		'',
 		`## 3. Obsidian Tasks・ステータス・予定・実績記法（\`${cfg.timelineHeading}\` 統一）`,
 		'',
@@ -234,12 +230,12 @@ function main() {
 		displayName: cfg.title,
 		version: '1.0.0',
 		description:
-			'Obsidian Vault productivity dashboard (Day Plan tasks, FullCalendar schedule timeline, Ideas inbox, and Projects) running natively inside Antigravity.',
+			'Obsidian Vault productivity dashboard (Day Plan tasks, FullCalendar schedule timeline, Activity Logs, Milestones, and Projects) running natively inside Antigravity.',
 		logo: 'assets/logo.svg',
 		suggestedPrompts: [
-			`Open ${cfg.title} and plan my day based on today's schedule and backlog`,
-			`Review my Daily #${cfg.ideaTag} inbox and organize next steps across projects`,
+			`Open ${cfg.title} and plan my day based on today's schedule and milestones`,
 			`Summarize today's open tasks and recent activity logs`,
+			`Brainstorm a new project concept and create a draft project note`,
 		],
 	};
 	writeFileSync(join(pluginDir, 'plugin.json'), `${JSON.stringify(pluginJson, null, 2)}\n`, 'utf8');

@@ -14,7 +14,6 @@ import { getPublicStudioConfig, loadStudioConfig } from './config';
 import type {
   ActivityLogItem,
   BulletItem,
-  DailyIdea,
   MilestoneInfo,
   NoteSummary,
   ProjectInfo,
@@ -33,11 +32,8 @@ export const VAULT_PATH = STUDIO_CONFIG.vaultPath;
 export const PROJECTS_REL = STUDIO_CONFIG.projectsDir;
 export const DAILY_REL = STUDIO_CONFIG.dailyDir;
 export const DAILY_FORMAT = STUDIO_CONFIG.dailyFormat || 'YYYY-MM-DD';
-export const IDEAS_REL = STUDIO_CONFIG.ideasDir;
-export const IDEAS_DIR_NAME = basename(IDEAS_REL);
 export const DEV_ROOT = join(VAULT_PATH, ...PROJECTS_REL.split('/'));
 export const DAILY_ROOT = join(VAULT_PATH, ...DAILY_REL.split('/'));
-export const IDEAS_ROOT = join(VAULT_PATH, ...IDEAS_REL.split('/'));
 export const TEMPLATE_ROOT = STUDIO_CONFIG.templateDir
   ? join(VAULT_PATH, ...STUDIO_CONFIG.templateDir.split('/'))
   : '';
@@ -86,25 +82,14 @@ function escapeRegExp(s: string): string {
 const TIMELINE_HEADING = STUDIO_CONFIG.timelineHeading || '# Timeline';
 const TIMELINE_HEADING_TEXT = TIMELINE_HEADING.replace(/^#+\s*/, '').trim() || 'Timeline';
 const TIMELINE_HEADING_REGEX = new RegExp(`^${escapeRegExp(TIMELINE_HEADING_TEXT)}(?:\\s|$)`, 'i');
-const TIMELINE_LINE_REGEX = new RegExp(`^(#+\\s+${escapeRegExp(TIMELINE_HEADING_TEXT)}(?:\\s|$))`, 'im');
 
 const SCHEDULE_TAG = STUDIO_CONFIG.scheduleTag || 'schedule';
 const SCHEDULE_TAG_TEST = new RegExp(`(?:^|\\s)#${escapeRegExp(SCHEDULE_TAG)}(?=\\s|$)`, 'i');
 const SCHEDULE_TAG_STRIP = new RegExp(`\\s*#${escapeRegExp(SCHEDULE_TAG)}(?=\\s|$)`, 'gi');
 
-const IDEA_TAG = STUDIO_CONFIG.ideaTag || 'idea';
-const IDEA_TAG_TEST = new RegExp(`(?:^|\\s)#${escapeRegExp(IDEA_TAG)}(?=\\s|$)`, 'i');
-const IDEA_TAG_STRIP = new RegExp(`#${escapeRegExp(IDEA_TAG)}(?=\\s|$)`, 'gi');
-
 const ACTIVITY_TAGS = STUDIO_CONFIG.activityTags.length > 0 ? STUDIO_CONFIG.activityTags : ['実績', 'meeting'];
 const ACTIVITY_TAG_SET = new Set(ACTIVITY_TAGS.map((t) => t.toLowerCase()));
-const NON_PROJECT_TAG_SET = new Set([
-  ...ACTIVITY_TAG_SET,
-  IDEA_TAG.toLowerCase(),
-  SCHEDULE_TAG.toLowerCase(),
-]);
-
-const IDEAS_INSIDE_DEV = IDEAS_ROOT.startsWith(DEV_ROOT + sep);
+const NON_PROJECT_TAG_SET = new Set([...ACTIVITY_TAG_SET, SCHEDULE_TAG.toLowerCase()]);
 
 const SKIP_DIRS = new Set(['.git', '.obsidian', 'node_modules', 'source', '.trash', '.claude']);
 
@@ -375,11 +360,7 @@ function listProjectDirs(): string[] {
   return readdirSync(DEV_ROOT, { withFileTypes: true })
     .filter((e) => e.isDirectory() && !e.name.startsWith('.') && !SKIP_DIRS.has(e.name))
     .map((e) => e.name)
-    .sort((a, b) => {
-      if (IDEAS_INSIDE_DEV && a === IDEAS_DIR_NAME) return 1;
-      if (IDEAS_INSIDE_DEV && b === IDEAS_DIR_NAME) return -1;
-      return a.localeCompare(b, 'ja');
-    });
+    .sort((a, b) => a.localeCompare(b, 'ja'));
 }
 
 function parseActivityLogs(text: string, date: string, relPath = `${DAILY_REL}/${date}.md`): ActivityLogItem[] {
@@ -522,7 +503,6 @@ function readDailyData(today: string) {
       activityLogs: [] as ActivityLogItem[],
       allActivityLogs: [] as ActivityLogItem[],
       scheduleBlocks: [] as ScheduleBlock[],
-      dailyIdeas: [] as DailyIdea[],
       dailyTasks: [] as TaskItem[],
       recentDailyCount: 0,
       totalDailyCount: 0,
@@ -533,7 +513,6 @@ function readDailyData(today: string) {
     .filter((x) => /^\d{4}-\d{2}-\d{2}\.md$/.test(x.name))
     .sort((a, b) => b.name.localeCompare(a.name));
 
-  const dailyIdeas: DailyIdea[] = [];
   const dailyTasks: TaskItem[] = [];
   const allActivityLogs: ActivityLogItem[] = [];
   let todayExists = false;
@@ -561,24 +540,6 @@ function readDailyData(today: string) {
         if (/今日の予定|タイムブロック|Schedule/i.test(heading[2])) {
           inScheduleSection = true;
           schedLevel = heading[1].length;
-        }
-      }
-      if (IDEA_TAG_TEST.test(line) && /^\s*[-*]\s+/.test(line) && !/^\s*[-*]\s+\[[xX-]\]/.test(line)) {
-        const clean = line
-          .replace(/^\s*[-*]\s+(?:\[[ \/]\]\s+)?/, '')
-          .replace(/^\d{1,2}:\d{2}\s+/, '')
-          .replace(IDEA_TAG_STRIP, '')
-          .trim();
-        if (clean) {
-          dailyIdeas.push({
-            id: `${rel}:${i}`,
-            path: rel,
-            fileName: date,
-            date,
-            line: i,
-            rawLine: line,
-            text: clean,
-          });
         }
       }
       if (!inScheduleSection && !SCHEDULE_TAG_TEST.test(line)) {
@@ -614,7 +575,6 @@ function readDailyData(today: string) {
     activityLogs,
     allActivityLogs,
     scheduleBlocks,
-    dailyIdeas,
     dailyTasks,
     recentDailyCount,
     totalDailyCount: files.length,
@@ -630,10 +590,8 @@ export function getVaultState(): VaultState {
   const projectMap = new Map<string, ProjectInfo>();
 
   for (const name of projectNames) {
-    const isIdeas = IDEAS_INSIDE_DEV && name === IDEAS_DIR_NAME;
     projectMap.set(name, {
       name,
-      isIdeas,
       baseNotePath: `${PROJECTS_REL}/${name}/${name}.md`,
       baseNoteExists: existsSync(join(DEV_ROOT, name, `${name}.md`)),
       summary: '',
@@ -646,40 +604,19 @@ export function getVaultState(): VaultState {
       issues: [],
       plans: [],
       recentNotes: [],
-      ideaNotes: [],
-    });
-  }
-
-  if (!IDEAS_INSIDE_DEV) {
-    projectMap.set(IDEAS_DIR_NAME, {
-      name: IDEAS_DIR_NAME,
-      isIdeas: true,
-      baseNotePath: `${IDEAS_REL}/${IDEAS_DIR_NAME}.md`,
-      baseNoteExists: existsSync(join(IDEAS_ROOT, `${IDEAS_DIR_NAME}.md`)),
-      summary: '',
-      status: 'active',
-      repos: [],
-      milestones: [],
-      ideas: [],
-      tasks: [],
-      activityLogs: [],
-      issues: [],
-      plans: [],
-      recentNotes: [],
-      ideaNotes: [],
     });
   }
 
   let evictedCount = 0;
 
-  const processProjectFile = (file: string, forcedProject?: string) => {
+  const processProjectFile = (file: string) => {
     const { text, mtime, evicted } = readMarkdownFast(file);
     if (evicted) evictedCount++;
     if (!mtime) return;
 
     const rel = relative(VAULT_PATH, file).split(sep).join('/');
     const relFromDev = relative(DEV_ROOT, file).split(sep);
-    const project = forcedProject ?? (relFromDev.length > 1 ? relFromDev[0] : '');
+    const project = relFromDev.length > 1 ? relFromDev[0] : '';
     const name = basename(file, '.md');
     const fm = parseFrontmatterSafe(text);
 
@@ -777,11 +714,6 @@ export function getVaultState(): VaultState {
         if (summaryMatch) proj.summary = summaryMatch[1].trim();
       }
 
-      if (proj.isIdeas && name !== proj.name) {
-        const concept = extractSectionBullets(text, /一言コンセプト|Concept|Summary/i)[0]?.text || '';
-        proj.ideaNotes.push({ ...noteObj, concept, tasks: fileTasks });
-      }
-
       if (fm.tags.includes('issue') && name !== 'LIST') proj.issues.push(noteObj);
       if (fm.tags.includes('plan') || fm.tags.includes('phase')) proj.plans.push(noteObj);
     }
@@ -789,11 +721,6 @@ export function getVaultState(): VaultState {
 
   for (const file of files) {
     processProjectFile(file);
-  }
-  if (!IDEAS_INSIDE_DEV && existsSync(IDEAS_ROOT)) {
-    for (const file of walkMarkdown(IDEAS_ROOT)) {
-      processProjectFile(file, IDEAS_DIR_NAME);
-    }
   }
 
   const daily = readDailyData(today);
@@ -828,7 +755,6 @@ export function getVaultState(): VaultState {
       .map(normalizeKey)
       .filter(Boolean);
     for (const proj of projectMap.values()) {
-      if (proj.isIdeas) continue;
       const keys = projectMatchKeys.get(proj.name);
       if (!keys) continue;
       if (logTags.some((lt) => keys.has(lt))) {
@@ -841,14 +767,13 @@ export function getVaultState(): VaultState {
   for (const proj of projectMap.values()) {
     proj.recentNotes.sort((a, b) => b.mtime - a.mtime);
     proj.plans.sort((a, b) => b.mtime - a.mtime);
-    proj.ideaNotes.sort((a, b) => b.mtime - a.mtime);
     proj.milestones.sort((a, b) => {
       const aDone = a.totalCount > 0 && a.openCount === 0;
       const bDone = b.totalCount > 0 && b.openCount === 0;
       if (aDone !== bDone) return aDone ? 1 : -1;
       return (a.targetDate || '9999-99-99').localeCompare(b.targetDate || '9999-99-99');
     });
-    if (!proj.isIdeas) allMilestones.push(...proj.milestones);
+    allMilestones.push(...proj.milestones);
   }
 
   allMilestones.sort((a, b) => {
@@ -937,7 +862,6 @@ export function getVaultState(): VaultState {
       focusText: daily.focusText,
       timeline: daily.timeline,
       activityLogs: daily.activityLogs,
-      dailyIdeas: daily.dailyIdeas,
       recentDailyCount: daily.recentDailyCount,
       totalDailyCount: daily.totalDailyCount,
     },
@@ -950,7 +874,6 @@ export function getVaultState(): VaultState {
       doneTodayCount: doneToday.length,
       scheduleCount: daily.scheduleBlocks.length,
       totalOpenCount: allTasks.filter((t) => isOpen(t.status)).length,
-      dailyIdeasCount: daily.dailyIdeas.length,
       recentDailyCount: daily.recentDailyCount,
       evictedCount,
     },
@@ -1189,7 +1112,7 @@ export async function getRecentActivity(sinceMinutes = 70): Promise<RecentActivi
 
   // 2. Recently modified Obsidian notes under projectsDir (and guideFile dir if configured)
   const modifiedNotes: RecentActivityReport['modifiedNotes'] = [];
-  const noteRoots = [DEV_ROOT, ...(GUIDE_ROOT ? [GUIDE_ROOT] : []), ...(!IDEAS_INSIDE_DEV ? [IDEAS_ROOT] : [])];
+  const noteRoots = [DEV_ROOT, ...(GUIDE_ROOT ? [GUIDE_ROOT] : [])];
   for (const root of noteRoots) {
     for (const file of walkMarkdown(root)) {
       try {
@@ -1489,138 +1412,6 @@ export function applyTaskUpdate(params: {
   return { ok: true, line: targetIdx, updated };
 }
 
-function formatMultilineEntry(firstLineBuilder: (first: string) => string, rawText: string): string {
-  const lines = rawText
-    .replace(/\r\n/g, '\n')
-    .split('\n')
-    .map((l) => l.trimEnd());
-  const first = (lines.shift() || '').trim();
-  const head = firstLineBuilder(first);
-  const rest = lines.filter((l, i, arr) => l.trim() !== '' || (i > 0 && i < arr.length - 1));
-  if (!rest.length) return head;
-  return [head, ...rest.map((l) => (l.trim() ? `  ${l}` : ''))].join('\n');
-}
-
-export function applyCapture(params: {
-  target?: 'daily-idea' | 'daily-task' | 'app-task' | 'app-idea' | 'new-idea';
-  kind?: 'task' | 'idea';
-  project?: string;
-  text?: string;
-  title?: string;
-  concept?: string;
-  scheduleToday?: boolean;
-  scheduledDate?: string;
-  dueDate?: string;
-  priority?: TaskPriority;
-}) {
-  const today = todayStr();
-  const time = dayjs().format('HH:mm');
-  const clean = (params.text || '').trim();
-  const projName = (params.project || '').trim();
-  const schedDate = validIsoDate(params.scheduledDate) || (params.scheduleToday ? today : null);
-  const dueDate = validIsoDate(params.dueDate);
-  const taskSuffix = (includeSched: boolean) => {
-    const parts: string[] = [];
-    if (params.priority && PRIORITY_EMOJI[params.priority]) parts.push(PRIORITY_EMOJI[params.priority]);
-    if (includeSched && schedDate) parts.push(`⏳ ${schedDate}`);
-    if (dueDate) parts.push(`📅 ${dueDate}`);
-    parts.push(`➕ ${today}`);
-    return parts.length ? ` ${parts.join(' ')}` : '';
-  };
-
-  // Resolve unified (kind + optional project) routing rule
-  let resolvedTarget = params.target;
-  if (!resolvedTarget && params.kind) {
-    if (params.kind === 'idea') resolvedTarget = projName ? 'app-idea' : 'daily-idea';
-    else resolvedTarget = projName ? 'app-task' : 'daily-task';
-  }
-
-  if (resolvedTarget === 'daily-idea') {
-    if (!clean) throw new Error('Text is required');
-    const dailyPath = ensureTodayDaily(today);
-    const content = readFileSync(dailyPath, 'utf8');
-    const hasTag = IDEA_TAG_TEST.test(clean);
-    const entry = formatMultilineEntry((first) => `- ${time} ${first}${hasTag ? '' : ` #${IDEA_TAG}`}`, clean);
-    writeFileSync(dailyPath, insertUnderHeading(content, TIMELINE_HEADING_REGEX, entry, TIMELINE_HEADING), 'utf8');
-    fileCache.delete(dailyPath);
-    return { ok: true, path: relative(VAULT_PATH, dailyPath).split(sep).join('/') };
-  }
-
-  if (resolvedTarget === 'daily-task') {
-    if (!clean) throw new Error('Text is required');
-    const dailyPath = ensureTodayDaily(today);
-    let content = readFileSync(dailyPath, 'utf8');
-    const taskLine = formatMultilineEntry((first) => `- [ ] ${first}${taskSuffix(Boolean(validIsoDate(params.scheduledDate)))}`, clean);
-
-    if (!/^##\s+(?:✅\s*)?(?:今日のタスク|タスク|Tasks)/m.test(content)) {
-      if (TIMELINE_LINE_REGEX.test(content)) {
-        content = content.replace(TIMELINE_LINE_REGEX, `## ✅ タスク\n\n${taskLine}\n\n---\n\n$1`);
-      } else {
-        content = `${content.replace(/\s+$/, '')}\n\n## ✅ タスク\n\n${taskLine}\n`;
-      }
-    } else {
-      content = insertUnderHeading(content, /今日のタスク|^✅?\s*タスク$|^Tasks$/i, taskLine, '## ✅ タスク');
-    }
-    writeFileSync(dailyPath, content, 'utf8');
-    fileCache.delete(dailyPath);
-    return { ok: true, path: relative(VAULT_PATH, dailyPath).split(sep).join('/') };
-  }
-
-  if (resolvedTarget === 'new-idea') {
-    const rawTitle = (params.title || clean).trim();
-    if (!rawTitle) throw new Error('Title is required');
-    const safeName = rawTitle.replace(/[\\/:*?"<>|]/g, '-').slice(0, 60);
-    mkdirSync(IDEAS_ROOT, { recursive: true });
-    const filePath = join(IDEAS_ROOT, `${safeName}.md`);
-    const tplPath = TEMPLATE_ROOT ? join(TEMPLATE_ROOT, 'Idea.md') : '';
-    let content = '';
-    if (tplPath && existsSync(tplPath)) {
-      content = readFileSync(tplPath, 'utf8').replaceAll('{{date}}', today).replaceAll('{{title}}', rawTitle);
-      if (params.concept) {
-        content = insertUnderHeading(content, /一言コンセプト|Concept/i, `- ${params.concept}`, '## 一言コンセプト');
-      }
-    } else {
-      content = `---\ntags:\n  - app-idea\nstatus: seed\npriority: medium\ndate: "${today}"\n---\n\n# ${rawTitle}\n\n## 一言コンセプト\n\n- ${params.concept || ''}\n\n## ✅ 次の一歩（Tasks）\n\n- [ ] Define MVP scope ➕ ${today}\n`;
-    }
-    writeFileSync(filePath, content, 'utf8');
-    fileCache.delete(filePath);
-    return { ok: true, path: `${IDEAS_REL}/${safeName}.md` };
-  }
-
-  if (!clean) throw new Error('Text is required');
-  const targetProject = projName || IDEAS_DIR_NAME;
-  const targetRel =
-    !IDEAS_INSIDE_DEV && targetProject === IDEAS_DIR_NAME
-      ? `${IDEAS_REL}/${IDEAS_DIR_NAME}.md`
-      : `${PROJECTS_REL}/${targetProject}/${targetProject}.md`;
-  const basePath = safeVaultPath(targetRel);
-  if (!existsSync(basePath)) {
-    mkdirSync(dirname(basePath), { recursive: true });
-    writeFileSync(
-      basePath,
-      `---\ntags:\n  - app\n  - folder-note\nstatus: active\ndate: "${today}"\n---\n\n# ${targetProject}\n\n## 💡 アイデアメモ\n\n- \n\n## ✅ やりたいこと・次の一歩\n\n- \n`,
-      'utf8'
-    );
-  }
-  const content = readFileSync(basePath, 'utf8');
-
-  if (resolvedTarget === 'app-idea') {
-    const entry = formatMultilineEntry((first) => `- ${first}`, clean);
-    writeFileSync(basePath, insertUnderHeading(content, /アイデアメモ|Ideas/i, entry, '## 💡 アイデアメモ'), 'utf8');
-    fileCache.delete(basePath);
-    return { ok: true, path: targetRel };
-  }
-
-  const taskLine = formatMultilineEntry((first) => `- [ ] ${first}${taskSuffix(true)}`, clean);
-  writeFileSync(
-    basePath,
-    insertUnderHeading(content, /やりたいこと|次の一歩|Tasks/i, taskLine, '## ✅ やりたいこと・次の一歩'),
-    'utf8'
-  );
-  fileCache.delete(basePath);
-  return { ok: true, path: targetRel };
-}
-
 function normTime(t: string): string {
   const m = String(t || '').match(/^(\d{1,2}):(\d{2})$/);
   if (!m) throw new Error('Invalid time format (HH:mm)');
@@ -1832,34 +1623,4 @@ export function readVaultNote(relPath: string): {
     blocks,
     frontmatter,
   };
-}
-
-export function promoteDailyIdea(params: {
-  sourcePath: string;
-  line?: number;
-  rawLine?: string;
-  destinationType: 'new-idea' | 'app-idea' | 'app-task';
-  project?: string;
-  title?: string;
-  text: string;
-}) {
-  const res =
-    params.destinationType === 'new-idea'
-      ? applyCapture({ target: 'new-idea', title: params.title || params.text.slice(0, 30), concept: params.text })
-      : params.destinationType === 'app-task'
-        ? applyCapture({ target: 'app-task', project: params.project, text: params.text, scheduleToday: false })
-        : applyCapture({ target: 'app-idea', project: params.project, text: params.text });
-
-  const full = safeVaultPath(params.sourcePath);
-  const content = readFileSync(full, 'utf8');
-  const lines = content.split(/\r?\n/);
-  let idx =
-    typeof params.line === 'number' && params.rawLine && lines[params.line] === params.rawLine ? params.line : -1;
-  if (idx === -1 && params.rawLine) idx = lines.findIndex((l) => l === params.rawLine);
-  if (idx !== -1) {
-    lines[idx] = lines[idx].replace(IDEA_TAG_STRIP, `#${IDEA_TAG}-moved`);
-    writeFileSync(full, lines.join('\n'), 'utf8');
-    fileCache.delete(full);
-  }
-  return { ok: true, destination: res.path };
 }

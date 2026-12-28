@@ -17,7 +17,6 @@ import {
   getVaultState,
   getWorktrees,
   linkWorktreeTask,
-  promoteDailyIdea,
   readVaultNote,
   saveWorktreeSummary,
   toggleScheduleBlock,
@@ -51,9 +50,8 @@ function buildStateSummary(state: ReturnType<typeof getVaultState>) {
     `${STUDIO_CONFIG.title} (${state.today})`,
     `- In Progress: ${state.stats.inProgressCount} / Today: ${state.stats.todayCount} / Overdue: ${state.stats.overdueCount} / Done Today: ${state.stats.doneTodayCount}`,
     `- Scheduled blocks: ${state.stats.scheduleCount}`,
-    `- Daily #${STUDIO_CONFIG.ideaTag} inbox: ${state.stats.dailyIdeasCount}`,
     ...(msLine ? [msLine] : []),
-    `- Projects: ${state.projects.filter((p) => !p.isIdeas).map((p) => p.name).join(', ')}`,
+    `- Projects: ${state.projects.map((p) => p.name).join(', ')}`,
   ].join('\n');
 }
 
@@ -76,7 +74,7 @@ server.registerResource(
   APP_URI,
   {
     title: `${STUDIO_CONFIG.title} Dashboard`,
-    description: 'Obsidian Vault Day Plan, FullCalendar Schedule, Ideas, and Projects dashboard.',
+    description: 'Obsidian Vault Day Plan, FullCalendar Schedule, Activity Logs, and Projects dashboard.',
     mimeType: 'text/html;profile=mcp-app',
     _meta: {
       ui: {
@@ -103,9 +101,9 @@ server.registerTool(
   'open_studio',
   {
     title: STUDIO_CONFIG.title,
-    description: `Open the ${STUDIO_CONFIG.title} Obsidian dashboard (Today tasks, schedule timeline, Ideas inbox, Projects).`,
+    description: `Open the ${STUDIO_CONFIG.title} Obsidian dashboard (Home tasks & schedule timeline, Activity Log, Projects).`,
     inputSchema: {
-      space: z.enum(['today', 'ideas', 'projects', 'worktrees']).optional(),
+      space: z.enum(['today', 'projects', 'worktrees']).optional(),
     },
     _meta: {
       ui: { resourceUri: APP_URI },
@@ -324,28 +322,6 @@ server.registerTool(
         schedule,
       },
     };
-  }
-);
-
-server.registerTool(
-  'studio_promote_idea',
-  {
-    title: 'Promote Daily Idea',
-    description: 'Move a Daily #idea entry into a project note or new app concept.',
-    inputSchema: {
-      sourcePath: z.string(),
-      line: z.number().optional(),
-      rawLine: z.string().optional(),
-      text: z.string(),
-      destinationType: z.enum(['new-idea', 'app-idea', 'app-task']),
-      project: z.string().optional(),
-      title: z.string().optional(),
-    },
-    _meta: APP_ONLY_META,
-  },
-  async (args) => {
-    promoteDailyIdea(args);
-    return stateToolResponse();
   }
 );
 

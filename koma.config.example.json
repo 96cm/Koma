@@ -3,15 +3,12 @@
   "title": "Koma",
   "vaultPath": "~/Obsidian/Work",
   "sourcePath": "~/Documents/source",
-  "repoPaths": {},
   "projectsDir": "Projects",
   "dailyDir": "Daily",
   "dailyFormat": "",
-  "ideasDir": "Ideas",
   "templateDir": "Templates",
   "guideFile": "",
   "timelineHeading": "",
   "activityTags": ["実績", "meeting"],
-  "scheduleTag": "schedule",
-  "ideaTag": "idea"
+  "scheduleTag": "schedule"
 }

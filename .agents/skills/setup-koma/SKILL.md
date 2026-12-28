@@ -29,8 +29,7 @@ description: Inspect a local Obsidian Vault and configure, adapt, build, and ins
 1. **トップレベル＆2階層目のフォルダ構成**を確認し、以下に該当するパスを特定する：
    - `dailyDir`（Daily Note の親フォルダ。直下フラットでも `YYYY/MM/YYYY-MM-DD.md` のような年・月サブフォルダ分けでも自動対応）
    - `dailyFormat`（任意。空文字 `""` にすると `.obsidian/daily-notes.json` や Periodic Notes の `format` を自動検出し、無ければ `YYYY-MM-DD`。明示指定例：`"YYYY/MM/YYYY-MM-DD"`）
-   - `projectsDir`（プロジェクトノート群のフォルダ）
-   - `ideasDir`（アイデアノート用フォルダ。`projectsDir` 配下でも Vault 直下でも可）
+   - `projectsDir`（プロジェクトおよび仮プロジェクト `status: idea` ノート群のフォルダ）
    - `templateDir`（テンプレートフォルダ。任意・不要なら `""`）
    - `guideFile`（設計方針・運用ガイド MD。無ければ `""`）
 2. **Thino (`obsidian-memos`) 設定**：
@@ -38,7 +37,6 @@ description: Inspect a local Obsidian Vault and configure, adapt, build, and ins
 3. **直近の Daily Note（2〜3件）** を確認：
    - タイムブロックの書式（`#schedule` 等）
    - 作業ログ・会議メモのタグや書式（`#実績`, `#meeting` 等の `activityTags`、Teams 要約の箇条書き構造）
-   - アイデアメモのタグ（`#idea` 等）
    - Obsidian Tasks の日付絵文字（`⏳` / `📅` / `✅`）
 4. **プロジェクトフォルダの構成パターン**を確認：
    - **Pattern A（標準 / Folder Note 型）**：`<projectsDir>/<Project>/<Project>.md` → そのまま動作
@@ -51,7 +49,7 @@ description: Inspect a local Obsidian Vault and configure, adapt, build, and ins
 ## Step 3: `koma.config.json` 作成と必要に応じたコード調整
 
 1. `koma.config.example.json` をコピーしてリポジトリ直下に `koma.config.json`（`.gitignore` 対象）を作成し、Step 2 の調査結果を反映する。
-   - 必須項目（`pluginId` / `title` / `vaultPath` / `projectsDir` / `dailyDir` / `ideasDir`）や指定パスが欠落・不存在の場合は Fail Fast でエラーになるため、漏れなく設定する。
+   - 必須項目（`pluginId` / `title` / `vaultPath` / `projectsDir` / `dailyDir`）や指定パスが欠落・不存在の場合は Fail Fast でエラーになるため、漏れなく設定する。
 2. Step 2 で **標準と異なる構成** が見つかった場合のみ、必要最小限で以下を調整する：
    - プロジェクト検出：`src/lib/vault.ts` の `listProjectDirs()` と `getVaultState()`
    - 会議メモ／作業ログの抽出：`src/lib/vault.ts` の `parseActivityLogs()`（例：Teams 要約の見出し構造や別タグ形式）

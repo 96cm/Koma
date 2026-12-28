@@ -45,16 +45,6 @@ export interface ScheduleBlock {
   done: boolean;
 }
 
-export interface DailyIdea {
-  id: string;
-  path: string;
-  fileName: string;
-  date: string;
-  line: number;
-  rawLine: string;
-  text: string;
-}
-
 export interface BulletItem {
   line: number;
   text: string;
@@ -96,14 +86,8 @@ export interface NoteSummary {
   doneTaskCount: number;
 }
 
-export interface IdeaNote extends NoteSummary {
-  concept: string;
-  tasks: TaskItem[];
-}
-
 export interface ProjectInfo {
   name: string;
-  isIdeas: boolean;
   baseNotePath: string;
   baseNoteExists: boolean;
   summary: string;
@@ -116,7 +100,6 @@ export interface ProjectInfo {
   issues: NoteSummary[];
   plans: NoteSummary[];
   recentNotes: NoteSummary[];
-  ideaNotes: IdeaNote[];
 }
 
 export interface VaultState {
@@ -138,7 +121,6 @@ export interface VaultState {
     focusText: string;
     timeline: BulletItem[];
     activityLogs: ActivityLogItem[];
-    dailyIdeas: DailyIdea[];
     recentDailyCount: number;
     totalDailyCount: number;
   };
@@ -151,7 +133,6 @@ export interface VaultState {
     doneTodayCount: number;
     scheduleCount: number;
     totalOpenCount: number;
-    dailyIdeasCount: number;
     recentDailyCount: number;
     evictedCount: number;
   };

@@ -2,7 +2,7 @@
 
 > 時間の「コマ（タイムブロック）」とタスクを進める「駒」を、AI の横でひとつに見渡す Obsidian コックピット。
 
-Obsidian Vault を単一データソースとして、**Day Plan（タスク＋予定＆実績カレンダー）**、**Thino タイムライン（作業実績・会議メモ・アイデア受信箱）**、**プロジェクト管理＆Git Worktrees** を AI エージェント（Antigravity / OpenAI Codex 等）の画面内でそのまま操作できる **MCP App プラグイン** です。
+Obsidian Vault を単一データソースとして、**Day Plan（タスク＋予定＆実績カレンダー）**、**Thino タイムライン（作業実績・会議メモ）**、**マイルストーン・プロジェクト管理＆Git Worktrees** を AI エージェント（Antigravity / OpenAI Codex 等）の画面内でそのまま操作できる **MCP App プラグイン** です。
 
 常駐 Web サーバーや外部 AI API キーを必要とせず、単一 HTML バンドル（`dist/app.html`）＋ stdio MCP サーバー（`dist/mcp-server.mjs`）だけで動作します。個人用 Vault でも仕事用 Vault でも、`koma.config.json` を差し替えるだけで同じコードベースを運用できます。
 
@@ -20,9 +20,8 @@ Obsidian Vault を単一データソースとして、**Day Plan（タスク＋�
   - **Schedule（FullCalendar 予実重ね表示）**：07:00–23:00 の時間軸に **予定（Plan / `#schedule`）** と **実績・会議（Actual / `#実績`・`#meeting` 等）** を重ねて表示。予定の D&D 移動・リサイズ・完了トグル・削除を選択日の Daily Note へ書き戻し、実績クリックで該当プロジェクトの `Activity Log` へ自動ジャンプ
   - **Activity Log**：選択日の Thino 見出し配下から `DONE` / `NEXT` や会議メモを時系列カード表示。`Resume` で `NEXT` の続きを会話へ渡して即再開
 
-### Ideas & Projects
-- **Ideas**：Daily Note の `#idea` 受信箱を新規構想ノートや既存プロジェクトのアイデア／タスクへ 1 クリック昇格（元行は `#idea-moved` に更新）
-- **Projects**：プロジェクトカード一覧＋詳細画面（タスク絞込・過去日横断の Activity Log・アイデアメモ・設計／計画ノート一覧）
+### Projects
+- **Projects**：稼働中プロジェクトも仮プロジェクト（構想段階 `status: idea`）もすべてフラットに一覧表示＋詳細画面（マイルストーン・タスク絞込・過去日横断の Activity Log・アイデアメモ・設計／計画ノート一覧、`New Project` から壁打ちスレッド開始）
 - **内蔵 Markdown リーダー＆行ブロック添付**：ノート本文をモーダル内（`marked` + `DOMPurify`）で閲覧。見出し・段落ブロック（元ファイルの行番号 `L14-L19` 付き）やノート全体をタップするだけで `updateModelContext` 経由でチャット入力欄へピル添付
 - **Git Worktrees 統合（任意・`sourcePath` 設定時のみ表示）**：
   - プロジェクト Frontmatter の `repos:`（未指定時は名前一致）で Worktree を自動紐付け、30日以上未更新は `Stale Xd` 表示
@@ -73,24 +72,22 @@ Antigravity の **Plugins Manager** で有効化すれば、サイドペイン�
 ## `koma.config.json` リファレンス
 
 `koma.config.json` は `.gitignore` 対象です。環境変数でも上書きできます。
-**設定漏れ防止（Fail Fast）**：`koma.config.json` 未作成・必須項目（`pluginId` / `title` / `vaultPath` / `projectsDir` / `dailyDir` / `ideasDir`）の欠落・指定パスの不存在・Thino 未導入かつ `timelineHeading` 空欄の場合はサイレント動作せず即エラーで停止します。
+**設定漏れ防止（Fail Fast）**：`koma.config.json` 未作成・必須項目（`pluginId` / `title` / `vaultPath` / `projectsDir` / `dailyDir`）の欠落・指定パスの不存在・Thino 未導入かつ `timelineHeading` 空欄の場合はサイレント動作せず即エラーで停止します。
 
 | キー | 例 | 必須 | 説明 |
 |---|---|---|---|
 | `pluginId` | `"koma"` | 必須 | プラグイン／MCP サーバー ID（`~/.gemini/config/plugins/<pluginId>` に配置） |
 | `title` | `"Koma"` | 必須 | UI ヘッダー・サイドバーに表示する名前 |
 | `vaultPath` | `"~/Obsidian/Work"` | 必須 | Obsidian Vault のルートパス（`~` 展開対応） |
-| `projectsDir` | `"Projects"` | 必須 | プロジェクトフォルダの Vault 相対パス |
+| `projectsDir` | `"Projects"` | 必須 | プロジェクト（仮プロジェクト `status: idea` 含む）フォルダの Vault 相対パス |
 | `dailyDir` | `"Daily"` | 必須 | Daily Note の親フォルダ（フラット構成・年/月サブフォルダ構成どちらも再帰スキャン対応） |
 | `dailyFormat` | `""` | 任意 | 新規作成時のパス書式（例: `"YYYY/MM/YYYY-MM-DD"`）。**空文字にすると `.obsidian/daily-notes.json` / Periodic Notes の `format` を自動検出**（未設定時は `"YYYY-MM-DD"`） |
-| `ideasDir` | `"Ideas"` | 必須 | アイデアノートフォルダの Vault 相対パス（`projectsDir` 配下でも Vault 直下でも可） |
 | `sourcePath` | `"~/Documents/source"` | 任意 | Git リポジトリ群の親フォルダ。空文字 `""` で Worktrees UI を非表示 |
-| `templateDir` | `"Templates"` | 任意 | `Daily.md` / `Idea.md` テンプレートフォルダの Vault 相対パス |
+| `templateDir` | `"Templates"` | 任意 | `Daily.md` テンプレートフォルダの Vault 相対パス |
 | `guideFile` | `""` | 任意 | 設計ガイド／ポリシー MD の Vault 相対パス。空文字 `""` で Policy ボタンを非表示 |
 | `timelineHeading` | `""` | 条件付必須 | Thino 見出し（例: `"# Timeline"`）。**空文字にすると `.obsidian/plugins/obsidian-memos/data.json` の `ProcessEntriesBelow` を自動検出** |
 | `activityTags` | `["実績", "meeting"]` | 任意 | Activity Log とカレンダー実績枠に表示する Thino タグ一覧 |
 | `scheduleTag` | `"schedule"` | 任意 | タイムブロック予定に使うタグ |
-| `ideaTag` | `"idea"` | 任意 | Daily Inbox のアイデアに使うタグ |
 
 ---
 
@@ -110,7 +107,6 @@ Antigravity の **Plugins Manager** で有効化すれば、サイドペイン�
       - [ ] 仕様書を更新する ⏳ 2026-12-29
   ```
   ※ `DONE` / `NEXT` 見出しなしの通常箇条書き（Teams 要約メモ等）もそのままカード表示されます。
-- **思いつきメモ**：`- 15:30 アイデア内容 #idea`
 
 ---
 
@@ -123,7 +119,7 @@ Antigravity の **Plugins Manager** で有効化すれば、サイドペイン�
 ```mermaid
 flowchart LR
   subgraph Vault["Obsidian Vault (vaultPath)"]
-    Dev["projectsDir / ideasDir"]
+    Dev["projectsDir"]
     Daily["dailyDir/YYYY-MM-DD.md"]
     Tpl["templateDir / guideFile"]
     Thino[".obsidian/plugins/obsidian-memos/data.json"]
@@ -195,15 +191,6 @@ classDiagram
     +isCompleted()
   }
 
-  class DailyIdea {
-    +string id
-    +string date
-    +string text
-    +promoteToProjectIdea(project)
-    +promoteToTask(project)
-    +promoteToNewConcept(title)
-  }
-
   class Task {
     +string id
     +string text
@@ -260,7 +247,6 @@ classDiagram
 
   DailyNote "1" *-- "0..*" ScheduleBlock : contains (#schedule)
   DailyNote "1" *-- "0..*" ActivityLog : contains (activityTags)
-  DailyNote "1" *-- "0..*" DailyIdea : contains (#idea)
   Project "1" *-- "0..*" Milestone : defines (## 🎯)
   Milestone "0..1" *-- "0..*" Task : scopes
   Project "1" *-- "0..*" Task : owns
@@ -269,16 +255,14 @@ classDiagram
   ActivityLog "1" *-- "0..*" Task : spawns (☑️ TODO)
   Worktree "0..1" --> "0..1" Task : focuses (%% wt:name %%)
   Task "0..*" ..> "0..*" ScheduleBlock : projects time onto
-  DailyIdea ..> Project : promotes into
   Task --> TaskStatus : has
 ```
 
 | オブジェクト | 実体（永続化先） | 責務・不変条件（Invariants） |
 |---|---|---|
-| **DailyNote** | `dailyDir/YYYY-MM-DD.md` | 1 日単位のコンテナ。Thino 見出し（`timelineHeading`）を常にファイル最下部に維持 |
-| **Project** | `projectsDir/<Name>/<Name>.md` | マイルストーン・タスク・アイデアメモ・設計ノート・Worktree・過去実績を束ねるハブ |
+| **DailyNote** | `dailyDir/` 配下（フラットまたは年/月フォルダ） | 1 日単位のコンテナ。Thino 見出し（`timelineHeading`）を常にファイル最下部に維持 |
+| **Project** | `projectsDir/<Name>/<Name>.md` | 稼働中も仮プロジェクト（`status: idea`）も同一モデル。マイルストーン・タスク・アイデアメモ・設計ノート・Worktree・過去実績を束ねるハブ |
 | **Milestone** | プロジェクトノート内の `## 🎯 ... 📅 YYYY-MM-DD` 見出し | 長期目標・リリース単位のスコープ。配下タスクから進捗率・残日数を自動算出 |
-| **DailyIdea** | Daily `#idea` 行 | 未確定の断片。昇格時は移動先へ追記し、元行を `#idea-moved` へ遷移 |
 | **Task** | 各ノートの `- [ ]` 等 | 完了まで追跡する「約束」。現行マイルストーンに入れるものだけチェックボックス化（`- [?]` で相手待ち） |
 | **ScheduleBlock** | Daily `#schedule` 行 | 1 日の時間枠（Plan）。Task 本体とは独立し、カレンダー上の移動で元タスクを汚さない |
 | **ActivityLog** | Daily `activityTags` 行 | 実績（Actual）＋再開しおり（`DONE` / `NEXT`）。発生した宿題のみ `☑️ TODO`（`- [ ]`）で Task を生成 |
@@ -297,7 +281,6 @@ classDiagram
 | `studio_get_schedule` | App 専用 | 指定日（`YYYY-MM-DD`）の Daily Note から予定ブロックと実績ログを取得 |
 | `studio_schedule` | App 専用 | 指定日（既定は今日）の予定ブロック追加・移動／リサイズ・完了切替・削除 |
 | `studio_update_task` | App 専用 | タスクの状態遷移・Today 切替・日付設定・優先度更新 |
-| `studio_promote_idea` | App 専用 | Daily `#idea` の昇格＆元行の `#idea-moved` 更新 |
 | `studio_read_note` | App 専用 | ノート本文・Frontmatter・行番号付き Markdown ブロック配列を取得 |
 | `studio_get_worktrees` / `studio_create_worktree` / `studio_link_worktree` | App 専用 | Git Worktree 一覧取得・`main/` からの新規作成・タスク紐付け（`%% wt:<name> %%`） |
 

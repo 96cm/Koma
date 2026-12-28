@@ -12,13 +12,11 @@ export interface StudioConfig {
   projectsDir: string;
   dailyDir: string;
   dailyFormat: string;
-  ideasDir: string;
   templateDir: string;
   guideFile: string;
   timelineHeading: string;
   activityTags: string[];
   scheduleTag: string;
-  ideaTag: string;
   worktreeNotesPath: string;
 }
 
@@ -29,14 +27,12 @@ export interface PublicStudioConfig {
   projectsDir: string;
   dailyDir: string;
   dailyFormat: string;
-  ideasDir: string;
   guideFile: string;
   hasSourcePath: boolean;
   sourcePathLabel: string;
   timelineHeading: string;
   activityTags: string[];
   scheduleTag: string;
-  ideaTag: string;
 }
 
 function expandHome(p: string): string {
@@ -207,7 +203,6 @@ export function loadStudioConfig(): StudioConfig {
   const dailyDir = normalizeRelDir(reqStr(process.env.DAILY_DIR ?? file.dailyDir, 'dailyDir', source));
   const explicitDailyFormat = optStr(process.env.DAILY_FORMAT ?? file.dailyFormat, '');
   const dailyFormat = explicitDailyFormat || detectDailyFormat(vaultPath);
-  const ideasDir = normalizeRelDir(reqStr(process.env.IDEAS_DIR ?? file.ideasDir, 'ideasDir', source));
   const templateDir = normalizeRelDir(optStr(process.env.TEMPLATE_DIR ?? file.templateDir, ''));
   const guideFile = normalizeRelDir(
     optStr(process.env.GUIDE_FILE !== undefined ? process.env.GUIDE_FILE : file.guideFile, '')
@@ -228,7 +223,6 @@ export function loadStudioConfig(): StudioConfig {
 
   const activityTags = strArray(process.env.ACTIVITY_TAGS ?? file.activityTags, ['実績', 'meeting']);
   const scheduleTag = optStr(process.env.SCHEDULE_TAG ?? file.scheduleTag, 'schedule').replace(/^#/, '');
-  const ideaTag = optStr(process.env.IDEA_TAG ?? file.ideaTag, 'idea').replace(/^#/, '');
 
   const rawWtNotes = optStr(
     process.env.WORKTREE_NOTES_PATH ?? file.worktreeNotesPath,
@@ -245,13 +239,11 @@ export function loadStudioConfig(): StudioConfig {
     projectsDir,
     dailyDir,
     dailyFormat,
-    ideasDir,
     templateDir,
     guideFile,
     timelineHeading,
     activityTags,
     scheduleTag,
-    ideaTag,
     worktreeNotesPath,
   };
 }
@@ -265,13 +257,11 @@ export function getPublicStudioConfig(cfg: StudioConfig): PublicStudioConfig {
     projectsDir: cfg.projectsDir,
     dailyDir: cfg.dailyDir,
     dailyFormat: cfg.dailyFormat,
-    ideasDir: cfg.ideasDir,
     guideFile: cfg.guideFile,
     hasSourcePath: Boolean(cfg.sourcePath),
     sourcePathLabel: shortenHome(cfg.sourcePath),
     timelineHeading: cfg.timelineHeading,
     activityTags: cfg.activityTags,
     scheduleTag: cfg.scheduleTag,
-    ideaTag: cfg.ideaTag,
   };
 }
