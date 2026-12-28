@@ -17,7 +17,7 @@ Obsidian Vault を単一データソースとして、**Day Plan（タスク＋�
   - ステータス巡回（`[ ]` → `[/]` → `[x] ✅ YYYY-MM-DD`）、`Waiting` 切替（`[?]`・砂時計アイコン）、`+ Today` 切替、時間割ブロック追加（30m / 60m / 90m）、`▶︎ Play`（Now ピン留め）に対応
 - **日別タイムラインカード（日付タブ → Schedule ＋ Activity Log）**：
   - Tasks の下に `‹` `[ Today · M/D ]` `›` の凸タブ（`tabs-lifted`）を配置し、配下の **Schedule** と **Activity Log** を選択日で一体切替
-  - **Schedule（FullCalendar 予実重ね表示）**：07:00–23:00 の時間軸に **予定（Plan / `#schedule`）** と **実績・会議（Actual / `#実績`・`#meeting` 等）** を重ねて表示。予定の D&D 移動・リサイズ・完了トグル・削除を選択日の Daily Note へ書き戻し、実績クリックで該当プロジェクトの `Activity Log` へ自動ジャンプ
+  - **Schedule（FullCalendar 予実重ね表示）**：00:00–24:00（24時間）の時間軸に **予定（Plan / `#schedule`）** と **実績・会議（Actual / `#実績`・`#meeting` 等）** を重ねて表示（表示時は現在時刻や最初の予定付近へ自動スクロール）。予定の D&D 移動・リサイズ・完了トグル・削除を選択日の Daily Note へ書き戻し、実績クリックで該当プロジェクトの `Activity Log` へ自動ジャンプ
   - **Activity Log**：選択日の Thino 見出し配下から `DONE` / `NEXT` や会議メモを時系列カード表示。`Resume` で `NEXT` の続きを会話へ渡して即再開
 
 ### Projects

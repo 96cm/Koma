@@ -30,7 +30,7 @@ function parseLogRange(timeStr: string): { start: string; end: string } | null {
     return h * 60 + min;
   };
   const fromMin = (total: number) => {
-    const clamped = Math.min(23 * 60 + 55, Math.max(0, total));
+    const clamped = Math.min(23 * 60 + 59, Math.max(0, total));
     return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`;
   };
   const sMin = toMin(start);
@@ -56,10 +56,42 @@ export default function ScheduleTimeline({
   const activeDate = date || today;
   const isToday = activeDate === today;
 
+  const initialScrollTime = useMemo(() => {
+    if (isToday) {
+      const h = Math.max(0, dayjs().hour() - 1);
+      return `${String(h).padStart(2, '0')}:00:00`;
+    }
+    const times: string[] = [
+      ...blocks.map((b) => b.start),
+      ...activityLogs.map((l) => parseLogRange(l.time)?.start).filter((x): x is string => Boolean(x)),
+    ].sort();
+    if (times.length > 0) {
+      const earliestHour = Number(times[0].slice(0, 2));
+      if (!Number.isNaN(earliestHour)) {
+        return `${String(Math.max(0, earliestHour - 1)).padStart(2, '0')}:00:00`;
+      }
+    }
+    return '08:00:00';
+  }, [isToday, activeDate, blocks, activityLogs]);
+
+  const scrolledDateRef = useRef<string>('');
+  const scrolledWithDataRef = useRef<boolean>(false);
+
   useEffect(() => {
     const api = calendarRef.current?.getApi();
-    if (api) api.gotoDate(activeDate);
-  }, [activeDate]);
+    if (!api) return;
+    const dateChanged = scrolledDateRef.current !== activeDate;
+    const hasItems = blocks.length > 0 || activityLogs.length > 0;
+    if (dateChanged) {
+      api.gotoDate(activeDate);
+      api.scrollToTime(initialScrollTime);
+      scrolledDateRef.current = activeDate;
+      scrolledWithDataRef.current = hasItems;
+    } else if (!scrolledWithDataRef.current && hasItems && !isToday) {
+      api.scrollToTime(initialScrollTime);
+      scrolledWithDataRef.current = true;
+    }
+  }, [activeDate, initialScrollTime, blocks.length, activityLogs.length, isToday]);
 
   const events = useMemo(() => {
     const planned = blocks.map((b) => ({
@@ -97,8 +129,10 @@ export default function ScheduleTimeline({
   const handleDropOrResize = async (arg: EventDropArg | EventResizeDoneArg) => {
     const block = arg.event.extendedProps.block as ScheduleBlock | undefined;
     if (!block || !arg.event.start) return;
-    const newStart = dayjs(arg.event.start).format('HH:mm');
-    const newEnd = arg.event.end ? dayjs(arg.event.end).format('HH:mm') : dayjs(arg.event.start).add(60, 'minute').format('HH:mm');
+    const startDt = dayjs(arg.event.start);
+    const endDt = arg.event.end ? dayjs(arg.event.end) : startDt.add(60, 'minute');
+    const newStart = startDt.format('HH:mm');
+    const newEnd = endDt.isAfter(startDt, 'day') && endDt.format('HH:mm') === '00:00' ? '23:59' : endDt.format('HH:mm');
     try {
       await onUpdateTime({ line: block.line, rawLine: block.rawLine, start: newStart, end: newEnd });
     } catch {
@@ -213,8 +247,10 @@ export default function ScheduleTimeline({
           headerToolbar={false}
           dayHeaders={false}
           allDaySlot={false}
-          slotMinTime="07:00:00"
-          slotMaxTime="23:00:00"
+          slotMinTime="00:00:00"
+          slotMaxTime="24:00:00"
+          scrollTime={initialScrollTime}
+          scrollTimeReset={false}
           slotDuration="00:30:00"
           slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
           nowIndicator={isToday}
