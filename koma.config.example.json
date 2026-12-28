@@ -5,6 +5,7 @@
   "sourcePath": "~/Documents/source",
   "projectsDir": "Projects",
   "dailyDir": "Daily",
+  "dailyFormat": "",
   "ideasDir": "Ideas",
   "templateDir": "Templates",
   "guideFile": "",

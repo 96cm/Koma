@@ -81,7 +81,8 @@ Antigravity の **Plugins Manager** で有効化すれば、サイドペイン�
 | `title` | `"Koma"` | 必須 | UI ヘッダー・サイドバーに表示する名前 |
 | `vaultPath` | `"~/Obsidian/Work"` | 必須 | Obsidian Vault のルートパス（`~` 展開対応） |
 | `projectsDir` | `"Projects"` | 必須 | プロジェクトフォルダの Vault 相対パス |
-| `dailyDir` | `"Daily"` | 必須 | Daily Note フォルダの Vault 相対パス（`YYYY-MM-DD.md`） |
+| `dailyDir` | `"Daily"` | 必須 | Daily Note の親フォルダ（フラット構成・年/月サブフォルダ構成どちらも再帰スキャン対応） |
+| `dailyFormat` | `""` | 任意 | 新規作成時のパス書式（例: `"YYYY/MM/YYYY-MM-DD"`）。**空文字にすると `.obsidian/daily-notes.json` / Periodic Notes の `format` を自動検出**（未設定時は `"YYYY-MM-DD"`） |
 | `ideasDir` | `"Ideas"` | 必須 | アイデアノートフォルダの Vault 相対パス（`projectsDir` 配下でも Vault 直下でも可） |
 | `sourcePath` | `"~/Documents/source"` | 任意 | Git リポジトリ群の親フォルダ。空文字 `""` で Worktrees UI を非表示 |
 | `templateDir` | `"Templates"` | 任意 | `Daily.md` / `Idea.md` テンプレートフォルダの Vault 相対パス |

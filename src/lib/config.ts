@@ -10,6 +10,7 @@ export interface StudioConfig {
   sourcePath: string;
   projectsDir: string;
   dailyDir: string;
+  dailyFormat: string;
   ideasDir: string;
   templateDir: string;
   guideFile: string;
@@ -26,6 +27,7 @@ export interface PublicStudioConfig {
   vaultName: string;
   projectsDir: string;
   dailyDir: string;
+  dailyFormat: string;
   ideasDir: string;
   guideFile: string;
   hasSourcePath: boolean;
@@ -54,6 +56,32 @@ function shortenHome(p: string): string {
 
 function normalizeRelDir(p: string): string {
   return p.replace(/^\/+|\/+$/g, '');
+}
+
+function detectDailyFormat(vaultPath: string): string {
+  try {
+    const coreDailyPath = join(vaultPath, '.obsidian', 'daily-notes.json');
+    if (existsSync(coreDailyPath)) {
+      const parsed = JSON.parse(readFileSync(coreDailyPath, 'utf8')) as { format?: string };
+      if (typeof parsed.format === 'string' && parsed.format.trim()) {
+        return parsed.format.trim();
+      }
+    }
+  } catch {
+    // fall through
+  }
+  try {
+    const periodicPath = join(vaultPath, '.obsidian', 'plugins', 'periodic-notes', 'data.json');
+    if (existsSync(periodicPath)) {
+      const parsed = JSON.parse(readFileSync(periodicPath, 'utf8')) as { daily?: { format?: string } };
+      if (typeof parsed.daily?.format === 'string' && parsed.daily.format.trim()) {
+        return parsed.daily.format.trim();
+      }
+    }
+  } catch {
+    // fall through
+  }
+  return 'YYYY-MM-DD';
 }
 
 function detectThinoHeading(vaultPath: string): string | null {
@@ -162,6 +190,8 @@ export function loadStudioConfig(): StudioConfig {
 
   const projectsDir = normalizeRelDir(reqStr(process.env.PROJECTS_DIR ?? file.projectsDir, 'projectsDir', source));
   const dailyDir = normalizeRelDir(reqStr(process.env.DAILY_DIR ?? file.dailyDir, 'dailyDir', source));
+  const explicitDailyFormat = optStr(process.env.DAILY_FORMAT ?? file.dailyFormat, '');
+  const dailyFormat = explicitDailyFormat || detectDailyFormat(vaultPath);
   const ideasDir = normalizeRelDir(reqStr(process.env.IDEAS_DIR ?? file.ideasDir, 'ideasDir', source));
   const templateDir = normalizeRelDir(optStr(process.env.TEMPLATE_DIR ?? file.templateDir, ''));
   const guideFile = normalizeRelDir(
@@ -198,6 +228,7 @@ export function loadStudioConfig(): StudioConfig {
     sourcePath,
     projectsDir,
     dailyDir,
+    dailyFormat,
     ideasDir,
     templateDir,
     guideFile,
@@ -217,6 +248,7 @@ export function getPublicStudioConfig(cfg: StudioConfig): PublicStudioConfig {
     vaultName,
     projectsDir: cfg.projectsDir,
     dailyDir: cfg.dailyDir,
+    dailyFormat: cfg.dailyFormat,
     ideasDir: cfg.ideasDir,
     guideFile: cfg.guideFile,
     hasSourcePath: Boolean(cfg.sourcePath),

@@ -27,7 +27,8 @@ description: Inspect a local Obsidian Vault and configure, adapt, build, and ins
 `vaultPath` が分かったら、推測せず実際のディレクトリと直近ノートを確認する。
 
 1. **トップレベル＆2階層目のフォルダ構成**を確認し、以下に該当するパスを特定する：
-   - `dailyDir`（`YYYY-MM-DD.md` が置かれているフォルダ）
+   - `dailyDir`（Daily Note の親フォルダ。直下フラットでも `YYYY/MM/YYYY-MM-DD.md` のような年・月サブフォルダ分けでも自動対応）
+   - `dailyFormat`（任意。空文字 `""` にすると `.obsidian/daily-notes.json` や Periodic Notes の `format` を自動検出し、無ければ `YYYY-MM-DD`。明示指定例：`"YYYY/MM/YYYY-MM-DD"`）
    - `projectsDir`（プロジェクトノート群のフォルダ）
    - `ideasDir`（アイデアノート用フォルダ。`projectsDir` 配下でも Vault 直下でも可）
    - `templateDir`（テンプレートフォルダ。任意・不要なら `""`）

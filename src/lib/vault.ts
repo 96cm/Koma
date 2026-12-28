@@ -32,6 +32,7 @@ export const PUBLIC_STUDIO_CONFIG = getPublicStudioConfig(STUDIO_CONFIG);
 export const VAULT_PATH = STUDIO_CONFIG.vaultPath;
 export const PROJECTS_REL = STUDIO_CONFIG.projectsDir;
 export const DAILY_REL = STUDIO_CONFIG.dailyDir;
+export const DAILY_FORMAT = STUDIO_CONFIG.dailyFormat || 'YYYY-MM-DD';
 export const IDEAS_REL = STUDIO_CONFIG.ideasDir;
 export const IDEAS_DIR_NAME = basename(IDEAS_REL);
 export const DEV_ROOT = join(VAULT_PATH, ...PROJECTS_REL.split('/'));
@@ -458,11 +459,33 @@ function parseActivityLogs(text: string, date: string, relPath = `${DAILY_REL}/$
   return items.reverse();
 }
 
+function defaultDailyRel(date: string): string {
+  const formatted = dayjs(date).format(DAILY_FORMAT).replace(/^\/+|\/+$/g, '').replace(/\.md$/i, '');
+  return `${DAILY_REL}/${formatted}.md`;
+}
+
+function findDailyFileForDate(date: string): { full: string; rel: string } | null {
+  const preferredRel = defaultDailyRel(date);
+  const preferredFull = join(VAULT_PATH, ...preferredRel.split('/'));
+  if (existsSync(preferredFull)) {
+    return { full: preferredFull, rel: preferredRel };
+  }
+  if (!existsSync(DAILY_ROOT)) return null;
+  const targetName = `${date}.md`;
+  for (const full of walkMarkdown(DAILY_ROOT)) {
+    if (basename(full) === targetName) {
+      return { full, rel: relative(VAULT_PATH, full).split(sep).join('/') };
+    }
+  }
+  return null;
+}
+
 function readDailyData(today: string) {
+  const defaultTodayRel = defaultDailyRel(today);
   if (!existsSync(DAILY_ROOT)) {
     return {
       todayExists: false,
-      todayPath: `${DAILY_REL}/${today}.md`,
+      todayPath: defaultTodayRel,
       focusText: '',
       timeline: [] as BulletItem[],
       activityLogs: [] as ActivityLogItem[],
@@ -474,24 +497,24 @@ function readDailyData(today: string) {
       totalDailyCount: 0,
     };
   }
-  const files = readdirSync(DAILY_ROOT)
-    .filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f))
-    .sort()
-    .reverse();
+  const files = walkMarkdown(DAILY_ROOT)
+    .map((full) => ({ full, name: basename(full) }))
+    .filter((x) => /^\d{4}-\d{2}-\d{2}\.md$/.test(x.name))
+    .sort((a, b) => b.name.localeCompare(a.name));
 
   const dailyIdeas: DailyIdea[] = [];
   const dailyTasks: TaskItem[] = [];
   const allActivityLogs: ActivityLogItem[] = [];
   let todayExists = false;
+  let todayPath = defaultTodayRel;
   let focusText = '';
   let timeline: BulletItem[] = [];
   let activityLogs: ActivityLogItem[] = [];
   let scheduleBlocks: ScheduleBlock[] = [];
 
-  for (const file of files) {
-    const full = join(DAILY_ROOT, file);
-    const rel = `${DAILY_REL}/${file}`;
-    const date = file.replace(/\.md$/, '');
+  for (const { full, name } of files) {
+    const rel = relative(VAULT_PATH, full).split(sep).join('/');
+    const date = name.replace(/\.md$/, '');
     const { text } = readMarkdownFast(full);
     if (!text) continue;
 
@@ -536,11 +559,12 @@ function readDailyData(today: string) {
       }
     }
 
-    const fileLogs = parseActivityLogs(text, date);
+    const fileLogs = parseActivityLogs(text, date, rel);
     if (fileLogs.length > 0) allActivityLogs.push(...fileLogs);
 
     if (date === today) {
       todayExists = true;
+      todayPath = rel;
       focusText = extractSectionText(text, /今日の進め方/);
       timeline = extractSectionBullets(text, TIMELINE_HEADING_REGEX).slice(-12).reverse();
       activityLogs = fileLogs;
@@ -549,11 +573,11 @@ function readDailyData(today: string) {
   }
 
   const cutoffStr = dayjs().subtract(14, 'day').format('YYYY-MM-DD');
-  const recentDailyCount = files.filter((f) => f.slice(0, 10) >= cutoffStr).length;
+  const recentDailyCount = files.filter((f) => f.name.slice(0, 10) >= cutoffStr).length;
 
   return {
     todayExists,
-    todayPath: `${DAILY_REL}/${today}.md`,
+    todayPath,
     focusText,
     timeline,
     activityLogs,
@@ -1286,9 +1310,11 @@ export function getWorktrees(): WorktreeInfo[] {
 // --- Writers ---
 
 export function ensureTodayDaily(today = todayStr()): string {
-  const dailyPath = join(DAILY_ROOT, `${today}.md`);
-  if (existsSync(dailyPath)) return dailyPath;
-  mkdirSync(DAILY_ROOT, { recursive: true });
+  const existing = findDailyFileForDate(today);
+  if (existing) return existing.full;
+  const rel = defaultDailyRel(today);
+  const dailyPath = join(VAULT_PATH, ...rel.split('/'));
+  mkdirSync(dirname(dailyPath), { recursive: true });
   const tplPath = TEMPLATE_ROOT ? join(TEMPLATE_ROOT, 'Daily.md') : '';
   let content = `# 🎯 今日の進め方\n\n- \n\n---\n\n${TIMELINE_HEADING}\n`;
   if (tplPath && existsSync(tplPath)) {
@@ -1508,7 +1534,7 @@ export function applyCapture(params: {
     const entry = formatMultilineEntry((first) => `- ${time} ${first}${hasTag ? '' : ` #${IDEA_TAG}`}`, clean);
     writeFileSync(dailyPath, insertUnderHeading(content, TIMELINE_HEADING_REGEX, entry, TIMELINE_HEADING), 'utf8');
     fileCache.delete(dailyPath);
-    return { ok: true, path: `${DAILY_REL}/${today}.md` };
+    return { ok: true, path: relative(VAULT_PATH, dailyPath).split(sep).join('/') };
   }
 
   if (resolvedTarget === 'daily-task') {
@@ -1528,7 +1554,7 @@ export function applyCapture(params: {
     }
     writeFileSync(dailyPath, content, 'utf8');
     fileCache.delete(dailyPath);
-    return { ok: true, path: `${DAILY_REL}/${today}.md` };
+    return { ok: true, path: relative(VAULT_PATH, dailyPath).split(sep).join('/') };
   }
 
   if (resolvedTarget === 'new-idea') {
@@ -1599,11 +1625,11 @@ export function getScheduleForDate(dateStr?: string): {
   activityLogs: ActivityLogItem[];
 } {
   const date = validIsoDate(dateStr) || todayStr();
-  const dailyPath = join(DAILY_ROOT, `${date}.md`);
-  if (!existsSync(dailyPath)) {
+  const found = findDailyFileForDate(date);
+  if (!found) {
     return { date, exists: false, scheduleBlocks: [], activityLogs: [] };
   }
-  const { text } = readMarkdownFast(dailyPath);
+  const { text } = readMarkdownFast(found.full);
   if (!text) {
     return { date, exists: true, scheduleBlocks: [], activityLogs: [] };
   }
@@ -1611,7 +1637,7 @@ export function getScheduleForDate(dateStr?: string): {
     date,
     exists: true,
     scheduleBlocks: parseScheduleBlocks(text),
-    activityLogs: parseActivityLogs(text, date),
+    activityLogs: parseActivityLogs(text, date, found.rel),
   };
 }
 
@@ -1636,7 +1662,7 @@ export function addScheduleBlock(params: {
   const content = readFileSync(dailyPath, 'utf8');
   writeFileSync(dailyPath, insertUnderHeading(content, TIMELINE_HEADING_REGEX, line, TIMELINE_HEADING), 'utf8');
   fileCache.delete(dailyPath);
-  return { ok: true, date: targetDate, path: `${DAILY_REL}/${targetDate}.md` };
+  return { ok: true, date: targetDate, path: relative(VAULT_PATH, dailyPath).split(sep).join('/') };
 }
 
 export function updateScheduleBlock(params: { date?: string; line?: number; rawLine?: string; start: string; end: string }) {
