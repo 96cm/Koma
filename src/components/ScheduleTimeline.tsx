@@ -18,6 +18,7 @@ interface Props {
   onDelete: (block: ScheduleBlock) => Promise<void>;
   onAskSchedule: () => void;
   onSelectActivity?: (logId: string) => void;
+  onSelectBlock?: (block: ScheduleBlock) => void;
 }
 
 function parseLogRange(timeStr: string): { start: string; end: string } | null {
@@ -51,6 +52,7 @@ export default function ScheduleTimeline({
   onDelete,
   onAskSchedule,
   onSelectActivity,
+  onSelectBlock,
 }: Props) {
   const calendarRef = useRef<FullCalendar | null>(null);
   const activeDate = date || today;
@@ -145,6 +147,11 @@ export default function ScheduleTimeline({
     const activity = arg.event.extendedProps.activity as ActivityLogItem | undefined;
     if (activity && onSelectActivity) {
       onSelectActivity(activity.id);
+      return;
+    }
+    const block = arg.event.extendedProps.block as ScheduleBlock | undefined;
+    if (block && onSelectBlock) {
+      onSelectBlock(block);
     }
   };
 

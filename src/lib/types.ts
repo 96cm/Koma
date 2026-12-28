@@ -43,6 +43,7 @@ export interface ScheduleBlock {
   title: string;
   kind: 'event' | 'block';
   done: boolean;
+  taskPath?: string;
 }
 
 export interface BulletItem {

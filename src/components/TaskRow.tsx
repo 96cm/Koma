@@ -39,6 +39,7 @@ interface Props {
   vaultName: string;
   scheduleBlocks: ScheduleBlock[];
   hideProject?: boolean;
+  highlighted?: boolean;
   onUpdate: (task: TaskItem, action: 'cycle' | 'toggleToday') => Promise<void>;
   onToggleWait?: (task: TaskItem) => Promise<void>;
   onPinFocus: (task: TaskItem) => Promise<void>;
@@ -52,6 +53,7 @@ export default function TaskRow({
   today,
   scheduleBlocks,
   hideProject,
+  highlighted,
   onUpdate,
   onToggleWait,
   onPinFocus,
@@ -77,14 +79,17 @@ export default function TaskRow({
 
   return (
     <div
-      className={`rounded-xl border p-3 ${
-        task.status === 'in_progress'
-          ? 'bg-secondary/15 border-secondary'
-          : task.status === 'waiting'
-            ? 'bg-warning/10 border-warning/60'
-            : task.status === 'done'
-              ? 'bg-base-200/50 border-base-300/60 opacity-60'
-              : 'bg-base-100 border-base-300/70 hover:border-primary'
+      id={task.id}
+      className={`rounded-xl border p-3 transition-all ${
+        highlighted
+          ? 'bg-primary/15 border-primary ring-2 ring-primary/50'
+          : task.status === 'in_progress'
+            ? 'bg-secondary/15 border-secondary'
+            : task.status === 'waiting'
+              ? 'bg-warning/10 border-warning/60'
+              : task.status === 'done'
+                ? 'bg-base-200/50 border-base-300/60 opacity-60'
+                : 'bg-base-100 border-base-300/70 hover:border-primary'
       }`}
     >
       <div className="flex items-start gap-2.5">

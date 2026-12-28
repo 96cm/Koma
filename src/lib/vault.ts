@@ -339,7 +339,11 @@ function parseScheduleBlocks(text: string): ScheduleBlock[] {
       const total = Math.min(23 * 60 + 59, h * 60 + min + 60);
       end = `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
     }
-    const cleanTitle = m[4].replace(SCHEDULE_TAG_STRIP, '').trim();
+    const taskPath = m[4].match(/%%\s*task:(.+?)\s*%%/)?.[1]?.trim();
+    const cleanTitle = m[4]
+      .replace(/\s*%%[\s\S]*?%%/g, '')
+      .replace(SCHEDULE_TAG_STRIP, '')
+      .trim();
     blocks.push({
       id: `sched:${i}`,
       line: i,
@@ -349,6 +353,7 @@ function parseScheduleBlocks(text: string): ScheduleBlock[] {
       title: cleanTitle || m[4].trim(),
       kind: checkbox ? 'block' : 'event',
       done: checkbox ? /\[[xX]\]/.test(checkbox) : false,
+      ...(taskPath ? { taskPath } : {}),
     });
   }
   blocks.sort((a, b) => a.start.localeCompare(b.start));
@@ -1421,6 +1426,7 @@ function normTime(t: string): string {
 export function getScheduleForDate(dateStr?: string): {
   date: string;
   exists: boolean;
+  path?: string;
   scheduleBlocks: ScheduleBlock[];
   activityLogs: ActivityLogItem[];
 } {
@@ -1431,11 +1437,12 @@ export function getScheduleForDate(dateStr?: string): {
   }
   const { text } = readMarkdownFast(found.full);
   if (!text) {
-    return { date, exists: true, scheduleBlocks: [], activityLogs: [] };
+    return { date, exists: true, path: found.rel, scheduleBlocks: [], activityLogs: [] };
   }
   return {
     date,
     exists: true,
+    path: found.rel,
     scheduleBlocks: parseScheduleBlocks(text),
     activityLogs: parseActivityLogs(text, date, found.rel),
   };
@@ -1447,6 +1454,7 @@ export function addScheduleBlock(params: {
   end?: string;
   title: string;
   kind?: 'event' | 'block';
+  taskPath?: string;
 }) {
   const cleanTitle = (params.title || '').trim();
   if (!cleanTitle) throw new Error('Title is required');
@@ -1455,7 +1463,12 @@ export function addScheduleBlock(params: {
   const timeRange = e ? `${s}-${e}` : s;
   const hasTag = SCHEDULE_TAG_TEST.test(cleanTitle);
   const suffix = hasTag ? '' : ` #${SCHEDULE_TAG}`;
-  const line = params.kind === 'event' ? `- ${timeRange} ${cleanTitle}${suffix}` : `- [ ] ${timeRange} ${cleanTitle}${suffix}`;
+  const cleanTaskPath = (params.taskPath || '').replace(/%%/g, '').trim();
+  const taskMeta = cleanTaskPath ? ` %% task:${cleanTaskPath} %%` : '';
+  const line =
+    params.kind === 'event'
+      ? `- ${timeRange} ${cleanTitle}${suffix}${taskMeta}`
+      : `- [ ] ${timeRange} ${cleanTitle}${suffix}${taskMeta}`;
 
   const targetDate = validIsoDate(params.date) || todayStr();
   const dailyPath = ensureTodayDaily(targetDate);

@@ -88,6 +88,7 @@ const DEFAULT_STUDIO_CONFIG: PublicStudioConfig = {
 interface DateSchedulePayload {
   date: string;
   exists: boolean;
+  path?: string;
   scheduleBlocks: ScheduleBlock[];
   activityLogs: ActivityLogItem[];
 }
@@ -480,6 +481,8 @@ export default function McpStudioApp() {
   const [loadingNote, setLoadingNote] = useState(false);
   const [pendingScrollLogId, setPendingScrollLogId] = useState<string | null>(null);
   const [highlightedLogId, setHighlightedLogId] = useState<string | null>(null);
+  const [pendingScrollTaskId, setPendingScrollTaskId] = useState<string | null>(null);
+  const [highlightedTaskId, setHighlightedTaskId] = useState<string | null>(null);
   const [scheduleDate, setScheduleDate] = useState<string>('');
   const [dateSchedule, setDateSchedule] = useState<DateSchedulePayload | null>(null);
   const [loadingScheduleDate, setLoadingScheduleDate] = useState(false);
@@ -523,6 +526,23 @@ export default function McpStudioApp() {
     });
     return () => cancelAnimationFrame(raf);
   }, [pendingScrollLogId, activeSpace]);
+
+  useEffect(() => {
+    if (!pendingScrollTaskId) return;
+    const targetId = pendingScrollTaskId;
+    const raf = requestAnimationFrame(() => {
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setHighlightedTaskId(targetId);
+        setTimeout(() => {
+          setHighlightedTaskId((cur) => (cur === targetId ? null : cur));
+        }, 2000);
+      }
+      setPendingScrollTaskId(null);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [pendingScrollTaskId, activeSpace, appTaskFilter]);
 
   const applyPayload = useCallback((payload?: StudioToolPayload) => {
     if (!payload) return;
@@ -864,6 +884,7 @@ export default function McpStudioApp() {
       end,
       title: `${stripLeadingEmoji(task.project)}: ${task.text}`,
       kind: 'block',
+      taskPath: task.path,
     });
     applyPayload(data);
     const label = targetDate && vault && targetDate !== vault.today ? `${dayjs(targetDate).format('M/D')} ` : '';
@@ -1019,6 +1040,96 @@ export default function McpStudioApp() {
     !isViewingTodaySchedule && dateSchedule?.date === viewingScheduleDate
       ? dateSchedule.activityLogs
       : vault.daily.activityLogs;
+
+  const handleSelectScheduleBlock = (block: ScheduleBlock) => {
+    const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+    const rawTitle = block.title.trim();
+    const normTitle = norm(rawTitle);
+    const strippedTitle = norm(rawTitle.replace(/^[^:：]+[:：]\s*/, ''));
+
+    const allTasksMap = new Map<string, TaskItem>();
+    for (const p of apps) {
+      for (const t of p.tasks) allTasksMap.set(t.id, t);
+    }
+    for (const t of [
+      ...vault.overdueTasks,
+      ...vault.todayTasks,
+      ...vault.upcomingTasks,
+      ...vault.backlogTasks,
+      ...vault.doneToday,
+    ]) {
+      if (!allTasksMap.has(t.id)) allTasksMap.set(t.id, t);
+    }
+    const allTasks = [...allTasksMap.values()];
+
+    const matchesTaskText = (t: TaskItem) => {
+      const nt = norm(t.text);
+      if (!nt) return false;
+      const prefixed = norm(`${stripLeadingEmoji(t.project)}: ${t.text}`);
+      return (
+        normTitle === prefixed ||
+        normTitle === nt ||
+        strippedTitle === nt ||
+        (nt.length >= 4 && (normTitle.includes(nt) || (strippedTitle.length >= 4 && nt.includes(strippedTitle))))
+      );
+    };
+
+    let matchedTask: TaskItem | undefined;
+    if (block.taskPath) {
+      const samePath = allTasks.filter((t) => t.path === block.taskPath);
+      matchedTask = samePath.find(matchesTaskText) || (samePath.length === 1 ? samePath[0] : undefined);
+    }
+    if (!matchedTask) {
+      matchedTask = allTasks.find(matchesTaskText);
+    }
+
+    if (matchedTask) {
+      const matchedApp = apps.find((p) => p.name === matchedTask!.project && p.tasks.some((t) => t.id === matchedTask!.id));
+      if (matchedApp) {
+        setAppTaskFilter(matchedTask.status === 'done' ? 'done' : 'open');
+        setActiveSpace(matchedApp.name);
+        setSidebarOpen(false);
+        if (studioConfig.hasSourcePath && worktrees === null) void loadWorktrees();
+        setPendingScrollTaskId(matchedTask.id);
+        return;
+      }
+      void openNoteReader(matchedTask.path);
+      return;
+    }
+
+    if (block.taskPath) {
+      void openNoteReader(block.taskPath);
+      return;
+    }
+
+    const matchedApp = apps.find((p) => {
+      const plain = norm(stripLeadingEmoji(p.name));
+      const full = norm(p.name);
+      return (
+        (plain &&
+          (normTitle.startsWith(`${plain}:`) ||
+            normTitle.startsWith(`${plain}：`) ||
+            normTitle.includes(`#${plain}`) ||
+            normTitle === plain)) ||
+        (full && (normTitle.startsWith(`${full}:`) || normTitle.includes(`#${full}`)))
+      );
+    });
+    if (matchedApp) {
+      selectSpace(matchedApp.name);
+      return;
+    }
+
+    const dailyRelPath = isViewingTodaySchedule
+      ? vault.daily.todayExists
+        ? vault.daily.todayPath
+        : ''
+      : dateSchedule?.exists && dateSchedule.path
+        ? dateSchedule.path
+        : '';
+    if (dailyRelPath) {
+      void openNoteReader(dailyRelPath);
+    }
+  };
 
   const { text: greetingLabel, Icon: GreetingIcon } = getGreeting();
 
@@ -1573,6 +1684,7 @@ export default function McpStudioApp() {
                               }
                               setPendingScrollLogId(logId);
                             }}
+                            onSelectBlock={handleSelectScheduleBlock}
                             onUpdateTime={async (payload) => {
                               const data = await callTool('studio_schedule', {
                                 action: 'update',
@@ -2006,6 +2118,7 @@ export default function McpStudioApp() {
                             vaultName={vault.vaultName}
                             scheduleBlocks={displayedScheduleBlocks}
                             hideProject
+                            highlighted={highlightedTaskId === t.id}
                             onUpdate={handleTaskUpdate}
                             onToggleWait={handleToggleWait}
                             onPinFocus={handlePinFocus}

@@ -298,13 +298,21 @@ server.registerTool(
       end: z.string().optional(),
       title: z.string().optional(),
       kind: z.enum(['event', 'block']).optional(),
+      taskPath: z.string().optional(),
     },
     _meta: APP_ONLY_META,
   },
   async (args) => {
     if (args.action === 'add') {
       if (!args.start || !args.title) throw new Error('start and title are required');
-      addScheduleBlock({ date: args.date, start: args.start, end: args.end, title: args.title, kind: args.kind });
+      addScheduleBlock({
+        date: args.date,
+        start: args.start,
+        end: args.end,
+        title: args.title,
+        kind: args.kind,
+        taskPath: args.taskPath,
+      });
     } else if (args.action === 'update') {
       if (!args.start || !args.end) throw new Error('start and end are required');
       updateScheduleBlock({ date: args.date, line: args.line, rawLine: args.rawLine, start: args.start, end: args.end });
