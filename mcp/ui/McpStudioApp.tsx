@@ -1732,7 +1732,9 @@ export default function McpStudioApp() {
                             {wtCount > 0 && <span>WT {wtCount}</span>}
                             <span>Ideas {p.ideas.length}</span>
                             <span>Plans {p.plans.length}</span>
-                            {p.issues.length > 0 && <span className="text-warning-content font-semibold">Issues {p.issues.length}</span>}
+                            {p.issues.length > 0 && (
+                              <span className="text-base-content bg-warning/25 px-1.5 py-0.5 rounded font-semibold">Issues {p.issues.length}</span>
+                            )}
                             {latestMtime && (
                               <span className="font-mono opacity-75 ml-auto">{dayjs(latestMtime).format('M/D')}</span>
                             )}
@@ -1980,7 +1982,7 @@ export default function McpStudioApp() {
                         Done <strong className="text-base-content">{activeApp.tasks.filter((t) => t.status === 'done').length}</strong>
                       </span>
                       {activeApp.issues.length > 0 && (
-                        <span className="text-warning-content font-semibold">Issues {activeApp.issues.length}</span>
+                        <span className="text-base-content bg-warning/25 px-1.5 py-0.5 rounded font-semibold">Issues {activeApp.issues.length}</span>
                       )}
                       <span>Plans {activeApp.plans.length}</span>
                     </div>
@@ -2270,27 +2272,31 @@ export default function McpStudioApp() {
       <nav className="min-[960px]:hidden btm-nav mobile-dock z-20 bg-base-100/95 backdrop-blur border-t border-base-300/80">
         <button
           type="button"
-          className={activeSpace === 'today' ? 'active text-primary-content' : 'opacity-70'}
+          className={activeSpace === 'today' ? 'active text-base-content border-primary bg-primary/10' : 'text-base-content/55 hover:text-base-content/85'}
           onClick={() => selectSpace('today')}
         >
           <Home className="w-5 h-5" />
-          <span className="btm-nav-label text-[11px] font-medium">Home</span>
+          <span className="btm-nav-label text-[11px] font-semibold">Home</span>
         </button>
         <button
           type="button"
-          className={activeSpace === 'ideas' ? 'active text-primary-content' : 'opacity-70'}
+          className={activeSpace === 'ideas' ? 'active text-base-content border-primary bg-primary/10' : 'text-base-content/55 hover:text-base-content/85'}
           onClick={() => selectSpace('ideas')}
         >
           <Lightbulb className="w-5 h-5" />
-          <span className="btm-nav-label text-[11px] font-medium">Ideas</span>
+          <span className="btm-nav-label text-[11px] font-semibold">Ideas</span>
         </button>
         <button
           type="button"
-          className={activeSpace === 'projects' || Boolean(activeApp) || activeSpace === 'worktrees' ? 'active text-primary-content' : 'opacity-70'}
+          className={
+            activeSpace === 'projects' || Boolean(activeApp) || activeSpace === 'worktrees'
+              ? 'active text-base-content border-primary bg-primary/10'
+              : 'text-base-content/55 hover:text-base-content/85'
+          }
           onClick={() => selectSpace('projects')}
         >
           <Folder className="w-5 h-5" />
-          <span className="btm-nav-label text-[11px] font-medium">Projects</span>
+          <span className="btm-nav-label text-[11px] font-semibold">Projects</span>
         </button>
       </nav>
 
