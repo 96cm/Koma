@@ -1310,7 +1310,13 @@ export default function McpStudioApp() {
                 )}
 
                 {(() => {
-                  const activeMilestones = (vault.milestones || []).filter((m) => m.totalCount === 0 || m.openCount > 0);
+                  const seenProjects = new Set<string>();
+                  const activeMilestones = (vault.milestones || []).filter((m) => {
+                    if (m.totalCount > 0 && m.openCount === 0) return false;
+                    if (seenProjects.has(m.project)) return false;
+                    seenProjects.add(m.project);
+                    return true;
+                  });
                   if (activeMilestones.length === 0) return null;
                   return (
                     <section className="card bg-base-100 border border-base-300/80 rounded-2xl">
@@ -1320,7 +1326,7 @@ export default function McpStudioApp() {
                           <span className="text-xs font-mono opacity-50">{activeMilestones.length}</span>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                          {activeMilestones.slice(0, 6).map((ms) => (
+                          {activeMilestones.map((ms) => (
                             <MilestoneRow
                               key={ms.id}
                               ms={ms}

@@ -11,7 +11,7 @@ Obsidian Vault を単一データソースとして、**Day Plan（タスク＋�
 ## 主な機能
 
 ### Home（Day Plan コックピット）
-- **Header Summary & Milestones & Now バー**：時間帯アイコン付き挨拶・SVG 達成リング・DaisyUI Stats・進行中タスクのピン留めバーに加え、全プロジェクトの現行 **Milestones（進捗バー・期日・残日数）** を俯瞰表示（常に現在基準固定）。ライト（`pastel`）／ダーク（`sunset`）テーマはホスト設定へ自動追従＋手動トグル切替対応
+- **Header Summary & Milestones & Now バー**：時間帯アイコン付き挨拶・SVG 達成リング・DaisyUI Stats・進行中タスクのピン留めバーに加え、各プロジェクトの直近アクティブ **Milestones（1 プロジェクト 1 件・進捗バー・期日・残日数）** を俯瞰表示（常に現在基準固定）。ライト（`pastel`）／ダーク（`sunset`）テーマはホスト設定へ自動追従＋手動トグル切替対応
 - **Tasks（Today / Upcoming / Backlog）**：
   - `Today` タブでは `Overdue` を上部に自動強調し、当日完了済み（`Completed Today`）は下部に区切り線＋取り消し線で表示
   - ステータス巡回（`[ ]` → `[/]` → `[x] ✅ YYYY-MM-DD`）、`Waiting` 切替（`[?]`・砂時計アイコン）、`+ Today` 切替、時間割ブロック追加（30m / 60m / 90m）、`▶︎ Play`（Now ピン留め）に対応

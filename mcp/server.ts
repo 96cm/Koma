@@ -34,11 +34,16 @@ const server = new McpServer({
 });
 
 function buildStateSummary(state: ReturnType<typeof getVaultState>) {
-  const activeMs = (state.milestones || []).filter((m) => m.totalCount === 0 || m.openCount > 0);
+  const seenProjects = new Set<string>();
+  const activeMs = (state.milestones || []).filter((m) => {
+    if (m.totalCount > 0 && m.openCount === 0) return false;
+    if (seenProjects.has(m.project)) return false;
+    seenProjects.add(m.project);
+    return true;
+  });
   const msLine =
     activeMs.length > 0
       ? `- Active milestones: ${activeMs
-          .slice(0, 4)
           .map((m) => `${m.project}/${m.title} (${m.doneCount}/${m.totalCount}${m.targetDate ? `, due ${m.targetDate}` : ''})`)
           .join('; ')}`
       : '';
